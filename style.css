@@ -7,7 +7,7 @@
    - [SEARCH]    : Kolom pencarian + tombol barcode + tombol + luar
    - [KATALOG]   : Tabs, chip kategori, daftar produk, & counter
    - [NAV]       : Floating Quick-Cart Bar & Bottom Navigation
-   - [MODALS]    : Overlay, sheet, drag handle, header Bersihkan Semua, dadakan, & struk 58mm
+   - [MODALS]    : Overlay, sheet, drag handle, header Bersihkan Semua, dadakan, sukses + preview struk, & struk 58mm
    - [FORMS]     : Keranjang inline, ikon hapus, form, kalkulator, riwayat, & print
 ============================================================================ */
 
@@ -663,7 +663,6 @@ body {
   box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.14);
 }
 
-/* Drag handle kecil di bagian atas sheet */
 .modal-sheet::before {
   content: "";
   display: block;
@@ -736,7 +735,141 @@ body {
   background: #e2e8f0;
 }
 
-/* Tambah Produk Dadakan - Soft card, border tipis 1px */
+/* Modal Sukses + Preview Struk */
+.modal-sukses-sheet {
+  padding-top: 14px;
+}
+
+.sukses-hero {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.sukses-check-icon {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 10px;
+  border-radius: 999px;
+  background: var(--success);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+.sukses-total-label {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.struk-preview-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  font-size: 0.83rem;
+}
+
+.struk-preview-head {
+  text-align: center;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+
+.struk-preview-head b {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.struk-preview-head small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.struk-preview-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.struk-preview-item span:nth-child(2) {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.struk-preview-item span:last-child {
+  font-weight: 600;
+}
+
+.struk-preview-divider {
+  border: 0;
+  border-top: 1px dashed #cbd5e1;
+  margin: 8px 0;
+}
+
+.struk-preview-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 0.82rem;
+}
+
+.struk-preview-row.total {
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.struk-preview-row.kembali span:last-child,
+.struk-preview-row.kembali b {
+  color: var(--success);
+}
+
+.btn-success-full {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--success);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-success-full:active {
+  background: var(--success-dark);
+}
+
+.btn-outline-soft {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 11px 14px;
+  background: #fff;
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-outline-soft:active {
+  background: #f8fafc;
+}
+
+/* Tambah Produk Dadakan */
 .tambah-dadakan-box {
   margin-bottom: 16px;
   padding: 12px;

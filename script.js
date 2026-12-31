@@ -10,7 +10,7 @@
    - [DIGITAL]   : Pulsa, PLN, tarik/setor tunai, e-wallet
    - [UTANG]     : Render utang di dasbor & halaman utang
    - [LAPORAN]   : Filter tanggal global, dasbor, riwayat, laporan katalog + CSV + laba bersih, laba rugi, stok
-   - [STRUK]     : Struk 58mm, cetak, share WA, preview edit harga, & event delegation
+   - [STRUK]     : Struk 58mm, cetak, preview sukses, share WA (JPG + Teks), edit harga, & event delegation
    - [BACKUP]    : Profil toko, backup/restore JSON, reset, & boot
 ============================================================================ */
 
@@ -538,6 +538,7 @@ elById('btn-bayar-sekarang')?.addEventListener('click', () => {
   elById('teks-sukses-total').innerText = metode === 'KREDIT'
     ? `Kredit (${namaPelanggan}) | Sisa: Rp ${formatRupiah(sisaUtang)}`
     : `Total (${metode}): Rp ${formatRupiah(totalHarga)}`;
+  renderPreviewStrukSukses(transaksiTerakhir);
   elById('modal-sukses')?.classList.add('show');
 });
 
@@ -647,6 +648,7 @@ elById('form-digital')?.addEventListener('submit', e => {
   inpModal.value = '0';
   sinkronDigital();
   elById('teks-sukses-total').innerText = `Status: ${status} | Total: Rp ${formatRupiah(trx.totalHarga)}`;
+  renderPreviewStrukSukses(transaksiTerakhir);
   elById('modal-sukses')?.classList.add('show');
 });
 
@@ -1103,6 +1105,177 @@ function ambilMetaPembayaranStruk(trx) {
   return { noStruk, refKode, metode, labelBayar, total, uangBayar, kembali };
 }
 
+function formatTeksStrukWA(trx) {
+  const profil = JSON.parse(localStorage.getItem('profilToko')) || {
+    nama: 'MINI STORE', alamat: 'Jl. Raya Perdagangan No. 88', footer: ''
+  };
+  const { tgl, jam } = formatTanggalJamStruk(trx);
+  const { noStruk, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
+
+  let t = `*${profil.nama}*\n`;
+  if (profil.alamat) t += `${profil.alamat}\n`;
+  t += `No: ${noStruk} | ${tgl} ${jam}\n`;
+  t += `--------------------------------\n`;
+  (trx.items || []).forEach(i => {
+    const qty = i.qty || 1;
+    const harga = i.harga || 0;
+    t += `${i.nama} x${qty} - Rp ${formatRupiah(qty * harga)}\n`;
+  });
+  t += `--------------------------------\n`;
+  t += `Total: *Rp ${formatRupiah(total)}*\n`;
+  t += `${labelBayar}: Rp ${formatRupiah(uangBayar)}\n`;
+  t += `Kembali: Rp ${formatRupiah(kembali)}`;
+  if (profil.footer) t += `\n${profil.footer}`;
+  return t;
+}
+
+function renderPreviewStrukSukses(trx) {
+  const box = elById('preview-struk-sukses');
+  if (!box || !trx) return;
+
+  const profil = JSON.parse(localStorage.getItem('profilToko')) || {
+    nama: 'MINI STORE', alamat: '', footer: ''
+  };
+  const { tgl, jam } = formatTanggalJamStruk(trx);
+  const { noStruk, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
+
+  box.innerHTML = `
+    <div class="struk-preview-head">
+      <b>${profil.nama}</b>
+      <small>No. TRX: ${noStruk}</small>
+      <small>Tanggal: ${tgl}, ${jam.slice(0, 5)}</small>
+    </div>
+    ${(trx.items || []).map(i => {
+      const qty = i.qty || 1;
+      const sub = qty * (i.harga || 0);
+      return `
+        <div class="struk-preview-item">
+          <span>${i.nama}</span>
+          <span>x${qty}</span>
+          <span>Rp ${formatRupiah(sub)}</span>
+        </div>`;
+    }).join('')}
+    <hr class="struk-preview-divider">
+    <div class="struk-preview-row total"><span>Total:</span><span>Rp ${formatRupiah(total)}</span></div>
+    <div class="struk-preview-row"><span>${labelBayar}:</span><span>Rp ${formatRupiah(uangBayar)}</span></div>
+    <div class="struk-preview-row kembali"><span>Kembali:</span><b>Rp ${formatRupiah(kembali)}</b></div>
+  `;
+}
+
+function buatBlobStrukJPG(trx) {
+  return new Promise(resolve => {
+    const profil = JSON.parse(localStorage.getItem('profilToko')) || {
+      nama: 'MINI STORE', alamat: '', footer: ''
+    };
+    const { tgl, jam } = formatTanggalJamStruk(trx);
+    const { noStruk, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
+    const items = trx.items || [];
+
+    const width = 540;
+    const height = 310 + items.length * 42;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(profil.nama, width / 2, 48);
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '17px sans-serif';
+    ctx.fillText(`No. TRX: ${noStruk}`, width / 2, 80);
+    ctx.fillText(`Tanggal: ${tgl}, ${jam.slice(0, 5)}`, width / 2, 106);
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(32, 128);
+    ctx.lineTo(width - 32, 128);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    let y = 164;
+    items.forEach(i => {
+      const qty = i.qty || 1;
+      const sub = qty * (i.harga || 0);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '20px sans-serif';
+      ctx.fillText(i.nama, 32, y);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText(`x${qty}`, width - 190, y);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(`Rp ${formatRupiah(sub)}`, width - 32, y);
+      y += 40;
+    });
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(32, y - 10);
+    ctx.lineTo(width - 32, y - 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const drawRow = (label, val, bold = false, color = '#0f172a') => {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = color;
+      ctx.font = `${bold ? 'bold ' : ''}21px sans-serif`;
+      ctx.fillText(label, 32, y + 22);
+      ctx.textAlign = 'right';
+      ctx.fillText(val, width - 32, y + 22);
+      y += 34;
+    };
+
+    drawRow('Total:', `Rp ${formatRupiah(total)}`, true, '#0f172a');
+    drawRow(`${labelBayar}:`, `Rp ${formatRupiah(uangBayar)}`, false, '#475569');
+    drawRow('Kembali:', `Rp ${formatRupiah(kembali)}`, true, '#16a34a');
+
+    canvas.toBlob(blob => resolve(blob), 'image/jpeg', 0.92);
+  });
+}
+
+async function bagikanStrukWAJpgDanTeks(trx) {
+  if (!trx) return;
+  const teks = formatTeksStrukWA(trx);
+  const blob = await buatBlobStrukJPG(trx);
+
+  if (blob && navigator.canShare) {
+    const file = new File([blob], `struk-${trx.refKode || Date.now()}.jpg`, { type: 'image/jpeg' });
+    if (navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: 'Struk Transaksi',
+          text: teks,
+          files: [file]
+        });
+        return;
+      } catch (_) {}
+    }
+  }
+
+  if (blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `struk-${trx.refKode || Date.now()}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank');
+}
+
 function prosesCetakStrukObj(trx) {
   if (!trx) return;
   const profil = JSON.parse(localStorage.getItem('profilToko')) || {
@@ -1158,32 +1331,7 @@ function prosesCetakStrukObj(trx) {
 }
 
 function prosesBagikanStrukShare(trx) {
-  if (!trx) return;
-  const profil = JSON.parse(localStorage.getItem('profilToko')) || {
-    nama: 'CSOSDP1201',
-    alamat: 'jl.raya cidaun',
-    footer: ''
-  };
-  const { tgl, jam } = formatTanggalJamStruk(trx);
-  const { noStruk, refKode, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
-
-  let t = `*${profil.nama}*\n`;
-  if (profil.alamat) t += `${profil.alamat}\n`;
-  t += `${refKode}\n--------------------------------\n`;
-  t += `${tgl}          ${trx.pelanggan || ''}\n${jam}\n${noStruk}\n--------------------------------\n`;
-  (trx.items || []).forEach(i => {
-    const qty = i.qty || 1;
-    const harga = i.harga || 0;
-    t += `*${i.nama}*\n${qty} x ${formatRupiah(harga)}        Rp ${formatRupiah(qty * harga)}\n`;
-  });
-  t += `--------------------------------\n`;
-  t += `Total         Rp ${formatRupiah(total)}\n`;
-  t += `${labelBayar}  Rp ${formatRupiah(uangBayar)}\n`;
-  t += `Kembali               Rp ${formatRupiah(kembali)}`;
-  if (profil.footer) t += `\n${profil.footer}`;
-
-  if (navigator.share) navigator.share({ title: 'Struk', text: t }).catch(() => {});
-  else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+  bagikanStrukWAJpgDanTeks(trx);
 }
 
 function hitungUlangTotalTransaksi(trx) {
@@ -1642,7 +1790,7 @@ elById('btn-aksi-hapus')?.addEventListener('click', () => {
 
 elById('btn-print-action')?.addEventListener('click', () => window.print());
 elById('btn-modal-cetak-struk')?.addEventListener('click', () => prosesCetakStrukObj(transaksiTerakhir));
-elById('btn-modal-bagikan-struk')?.addEventListener('click', () => prosesBagikanStrukShare(transaksiTerakhir));
+elById('btn-modal-bagikan-struk')?.addEventListener('click', () => bagikanStrukWAJpgDanTeks(transaksiTerakhir));
 elById('btn-preview-cetak')?.addEventListener('click', () => prosesCetakStrukObj(ambilRiwayat()[aktifRiwayatIdx]));
 elById('btn-preview-share')?.addEventListener('click', () => prosesBagikanStrukShare(ambilRiwayat()[aktifRiwayatIdx]));
 
