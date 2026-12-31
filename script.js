@@ -3,13 +3,13 @@
 
    PATOKAN BLOK:
    - [DB]        : Helper format angka & akses localStorage
-   - [NAV]       : Navigasi halaman & menu sidebar
+   - [NAV]       : Navigasi halaman, menu sidebar, & History API back guard
    - [KATALOG]   : Filter kategori, pencarian, list produk, & form produk
    - [KERANJANG] : Direct counter, input qty, hapus item, subtotal, quick-cart, nav-cart-count, scanner, dadakan, checkout
    - [KALKULATOR]: Hitung manual & tambah ke keranjang
    - [DIGITAL]   : Pulsa, PLN, tarik/setor tunai, e-wallet
    - [UTANG]     : Render utang di dasbor & halaman utang
-   - [LAPORAN]   : Filter tanggal global, dasbor, riwayat, laporan katalog + CSV + laba bersih, laba rugi, stok
+   - [LAPORAN]   : Filter tanggal global, dasbor, riwayat (ledger mockup), laporan katalog + CSV + laba bersih, laba rugi, stok
    - [STRUK]     : Struk 58mm, cetak, preview sukses, share WA (JPG + Teks), edit harga, & event delegation
    - [BACKUP]    : Profil toko, backup/restore JSON, reset, & boot
 ============================================================================ */
@@ -22,6 +22,14 @@ function formatRupiah(angka) {
 
 function elById(id) {
   return document.getElementById(id);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 let daftarProduk = JSON.parse(localStorage.getItem('dataProduk')) || [];
@@ -51,7 +59,38 @@ function waktuSekarangLabel() {
 }
 
 /* --- [NAV] --- */
-function bukaHalaman(targetId, navDipilih = null) {
+let sedangSinkronHistori = false;
+
+function ambilStateNavigasiSekarang() {
+  const aktif = document.querySelector('.halaman.active');
+  const modalAktif = document.querySelector('.modal-overlay.show');
+  const sidebarTerbuka = Boolean(elById('sidebar-toggle')?.checked);
+
+  return {
+    pos: 'app',
+    halaman: aktif ? aktif.id : 'halaman-kasir',
+    modalId: modalAktif ? modalAktif.id : null,
+    sidebar: sidebarTerbuka
+  };
+}
+
+function dorongStateHistori() {
+  if (sedangSinkronHistori) return;
+  const state = ambilStateNavigasiSekarang();
+  try {
+    history.pushState(state, '', '#app');
+  } catch (_) {}
+}
+
+function tutupModalTeratas() {
+  const modals = Array.from(document.querySelectorAll('.modal-overlay.show'));
+  const topModal = modals[modals.length - 1];
+  if (!topModal) return false;
+  topModal.classList.remove('show');
+  return true;
+}
+
+function bukaHalaman(targetId, navDipilih = null, skipPush = false) {
   document.querySelectorAll('.halaman').forEach(h => h.classList.remove('active'));
   document.querySelectorAll('.bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
 
@@ -85,6 +124,52 @@ function bukaHalaman(targetId, navDipilih = null) {
   } else if (targetId === 'halaman-produk' || targetId === 'halaman-kasir') {
     renderDaftarProduk();
   }
+
+  if (!skipPush) dorongStateHistori();
+}
+
+function initNavigasiHistory() {
+  const awal = ambilStateNavigasiSekarang();
+  try {
+    history.replaceState({ ...awal, guardRoot: true }, '', '#app');
+    history.pushState(awal, '', '#app');
+  } catch (_) {}
+
+  elById('sidebar-toggle')?.addEventListener('change', () => {
+    dorongStateHistori();
+  });
+
+  window.addEventListener('popstate', (event) => {
+    sedangSinkronHistori = true;
+
+    const toggle = elById('sidebar-toggle');
+    if (toggle?.checked) {
+      toggle.checked = false;
+      try { history.pushState(ambilStateNavigasiSekarang(), '', '#app'); } catch (_) {}
+      sedangSinkronHistori = false;
+      return;
+    }
+
+    if (tutupModalTeratas()) {
+      try { history.pushState(ambilStateNavigasiSekarang(), '', '#app'); } catch (_) {}
+      sedangSinkronHistori = false;
+      return;
+    }
+
+    const halAktif = document.querySelector('.halaman.active')?.id;
+    if (halAktif && halAktif !== 'halaman-kasir') {
+      bukaHalaman('halaman-kasir', null, true);
+      try { history.pushState(ambilStateNavigasiSekarang(), '', '#app'); } catch (_) {}
+      sedangSinkronHistori = false;
+      return;
+    }
+
+    if (!event.state?.allowExit) {
+      try { history.pushState(ambilStateNavigasiSekarang(), '', '#app'); } catch (_) {}
+    }
+
+    sedangSinkronHistori = false;
+  });
 }
 
 window.bukaMenuSidebar = function(targetId) {
@@ -109,7 +194,7 @@ function renderFilterKategoriKasir() {
 
   wadah.innerHTML = Array.from(setKat).map(kat => {
     const aktif = kat === kategoriAktifKasir ? 'active' : '';
-    return `<button type="button" class="chip-kategori ${aktif}" data-kategori="${kat}">${kat}</button>`;
+    return `<button type="button" class="chip-kategori ${aktif}" data-kategori="${escapeHtml(kat)}">${escapeHtml(kat)}</button>`;
   }).join('');
 }
 
@@ -135,9 +220,9 @@ function renderDaftarProduk() {
       htmlList += `
         <div class="item-produk-list">
           <div>
-            <span class="badge-kategori">${kat}</span>
-            <h4 style="margin:4px 0;">${p.nama}</h4>
-            <p style="margin:0; font-size:0.85rem;">SKU: ${p.kode} | Stok: <b>${p.stok}</b></p>
+            <span class="badge-kategori">${escapeHtml(kat)}</span>
+            <h4 style="margin:4px 0;">${escapeHtml(p.nama)}</h4>
+            <p style="margin:0; font-size:0.85rem;">SKU: ${escapeHtml(p.kode)} | Stok: <b>${p.stok}</b></p>
             <p style="margin:4px 0 0; color:#27ae60; font-weight:700;">Rp ${formatRupiah(p.jual)}</p>
           </div>
           <div class="grup-tombol-aksi">
@@ -160,10 +245,10 @@ function renderDaftarProduk() {
         <div class="product-list-item ${isSelected}" data-index="${i}">
           <div class="product-item-info">
             <div class="product-item-meta">
-              <span class="badge-kategori-mini">${kat}</span>
-              <span class="badge-sku-mini">${p.kode}</span>
+              <span class="badge-kategori-mini">${escapeHtml(kat)}</span>
+              <span class="badge-sku-mini">${escapeHtml(p.kode)}</span>
             </div>
-            <h4 class="product-item-title">${p.nama}</h4>
+            <h4 class="product-item-title">${escapeHtml(p.nama)}</h4>
             <div class="product-item-price-row">
               <span class="product-item-price">Rp ${formatRupiah(p.jual)}</span>
               <span class="product-item-stock">• Stok: ${p.stok}</span>
@@ -243,7 +328,7 @@ function updateVisibilitasFloatingCart() {
   const halKasir = elById('halaman-kasir');
   if (!cartBar) return;
 
-  const totalItem = keranjangBelanja.reduce((s, x) => s + x.qty, 0);
+  const totalItem = keranjangBelanja.reduce((s, x) => s + (x.qty || 0), 0);
   const isHalamanKasirActive = halKasir?.classList.contains('active');
 
   if (totalItem > 0 && isHalamanKasirActive) {
@@ -255,23 +340,33 @@ function updateVisibilitasFloatingCart() {
   }
 }
 
+function updateRingkasanKeranjangSaja() {
+  const totalItem = keranjangBelanja.reduce((s, x) => s + (x.qty || 1), 0);
+  const totalHarga = keranjangBelanja.reduce((s, x) => s + (x.harga || 0) * (x.qty || 1), 0);
+
+  if (elById('quick-cart-count')) elById('quick-cart-count').innerText = totalItem;
+  if (elById('nav-cart-count')) elById('nav-cart-count').innerText = totalItem;
+  if (elById('quick-cart-total-rp')) elById('quick-cart-total-rp').innerText = 'Rp ' + formatRupiah(totalHarga);
+  if (elById('total-harga-keranjang')) elById('total-harga-keranjang').innerText = 'Rp ' + formatRupiah(totalHarga);
+
+  hitungKembalianOtomatis();
+}
+
 function perbaruiTampilanKeranjang() {
-  let totalItem = 0, totalHarga = 0, html = '';
+  let html = '';
   const wadahIsi = elById('isi-keranjang');
 
   keranjangBelanja.forEach((item, i) => {
     const qty = item.qty || 1;
     const harga = item.harga || 0;
     const subtotal = qty * harga;
-    totalItem += qty;
-    totalHarga += subtotal;
 
     html += `
       <div class="item-keranjang-row" data-cart-index="${i}">
         <div class="item-keranjang-info">
           <div class="item-keranjang-top">
             <div class="item-keranjang-title-wrap">
-              <h4 class="item-keranjang-title">${item.nama}</h4>
+              <h4 class="item-keranjang-title">${escapeHtml(item.nama)}</h4>
               <button type="button" class="btn-cart-remove-inline" data-cart-remove="${i}" title="Hapus item" aria-label="Hapus item">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
@@ -280,33 +375,37 @@ function perbaruiTampilanKeranjang() {
           <div class="item-keranjang-meta">
             <div class="cart-price-input-wrapper">
               <span class="cart-price-label">Rp</span>
-              <input type="number" class="cart-price-input" data-cart-price="${i}" value="${harga}" min="0">
+              <input
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                autocomplete="off"
+                class="cart-price-input"
+                data-cart-price="${i}"
+                value="${harga}"
+              >
             </div>
             <span class="item-keranjang-subtotal">Sub: <b>Rp ${formatRupiah(subtotal)}</b></span>
           </div>
         </div>
         <div class="cart-counter-group">
           <button type="button" class="btn-cart-qty" data-cart-min="${i}"><i class="fa-solid fa-minus"></i></button>
-          <input type="number" class="input-cart-qty" data-cart-qty-input="${i}" value="${qty}" min="0">
+          <input type="number" class="input-cart-qty" data-cart-qty-input="${i}" value="${qty}" min="0" inputmode="numeric">
           <button type="button" class="btn-cart-qty" data-cart-plus="${i}"><i class="fa-solid fa-plus"></i></button>
         </div>
       </div>`;
   });
 
-  if (elById('quick-cart-count')) elById('quick-cart-count').innerText = totalItem;
-  if (elById('nav-cart-count')) elById('nav-cart-count').innerText = totalItem;
-  if (elById('quick-cart-total-rp')) elById('quick-cart-total-rp').innerText = 'Rp ' + formatRupiah(totalHarga);
-  if (elById('total-harga-keranjang')) elById('total-harga-keranjang').innerText = 'Rp ' + formatRupiah(totalHarga);
   if (wadahIsi) {
     wadahIsi.innerHTML = html || '<p style="text-align:center; color:#888; padding: 20px 0;">Keranjang kosong.</p>';
   }
 
-  hitungKembalianOtomatis();
+  updateRingkasanKeranjangSaja();
   updateVisibilitasFloatingCart();
 }
 
 function hitungKembalianOtomatis() {
-  const totalHarga = keranjangBelanja.reduce((s, x) => s + x.harga * x.qty, 0);
+  const totalHarga = keranjangBelanja.reduce((s, x) => s + (x.harga || 0) * (x.qty || 1), 0);
   const mBayar = elById('select-metode-bayar')?.value || 'TUNAI';
   const inpUang = elById('input-uang-diterima');
   const teksKembalian = elById('teks-kembalian');
@@ -343,99 +442,19 @@ function hitungKembalianOtomatis() {
 }
 
 elById('input-uang-diterima')?.addEventListener('input', hitungKembalianOtomatis);
-elById('select-metode-bayar')?.addEventListener('change', hitungKembalianOtomatis);
 
-document.addEventListener('focusin', function(e) {
-  const inp = e.target.closest('[data-counter-input], [data-cart-price], [data-cart-qty-input]');
-  if (inp) inp.select();
-});
+const selMetode = elById('select-metode-bayar');
+const grupKredit = elById('grup-pelanggan-kredit');
+const inpNamaKredit = elById('input-nama-pelanggan-kredit');
+const inpDpKredit = elById('input-dp-kredit');
 
-document.addEventListener('keydown', function(e) {
-  const inp = e.target.closest('[data-counter-input], [data-cart-qty-input]');
-  if (inp && e.key === 'Enter') inp.blur();
-});
-
-let scannerProduk = null, scannerKasir = null;
-
-function bukaScannerKasir() {
-  const modal = elById('modal-scanner-kasir');
-  if (!modal) return alert('Modal scanner (#modal-scanner-kasir) belum ada di HTML.');
-  modal.classList.add('show');
-
-  if (!scannerKasir && typeof Html5QrcodeScanner === 'function') {
-    scannerKasir = new Html5QrcodeScanner('reader-kasir', { fps: 10, qrbox: 240 }, false);
-    scannerKasir.render(txt => {
-      const kode = String(txt || '').trim();
-      const inp = elById('cari-produk-kasir');
-      if (inp) {
-        inp.value = kode;
-        kataKunciKasir = kode;
-        btnClearCari?.classList.toggle('show', kode.length > 0);
-        renderDaftarProduk();
-      }
-      const idx = daftarProduk.findIndex(p => String(p.kode).trim() === kode);
-      if (idx > -1) tambahKeKeranjangByIndeks(idx);
-      scannerKasir?.clear().catch(() => {});
-      scannerKasir = null;
-      modal.classList.remove('show');
-    }, () => {});
-  }
+function sinkronFormKredit() {
+  if (!grupKredit || !selMetode) return;
+  grupKredit.style.display = selMetode.value === 'KREDIT' ? 'block' : 'none';
 }
-
-elById('btn-scan-kamera')?.addEventListener('click', () => {
-  elById('modal-scanner')?.classList.add('show');
-  if (!scannerProduk && typeof Html5QrcodeScanner === 'function') {
-    scannerProduk = new Html5QrcodeScanner('reader', { fps: 10, qrbox: 240 }, false);
-    scannerProduk.render(txt => {
-      elById('input-barcode').value = txt;
-      scannerProduk.clear().catch(() => {});
-      scannerProduk = null;
-      elById('modal-scanner')?.classList.remove('show');
-    }, () => {});
-  }
-});
-elById('btn-tutup-scanner')?.addEventListener('click', () => {
-  scannerProduk?.clear().catch(() => {});
-  scannerProduk = null;
-  elById('modal-scanner')?.classList.remove('show');
-});
-elById('btn-tutup-scanner-kasir')?.addEventListener('click', () => {
-  scannerKasir?.clear().catch(() => {});
-  scannerKasir = null;
-  elById('modal-scanner-kasir')?.classList.remove('show');
-});
-
-function bukaFormKilat(mode) {
-  modeTambahKilat = mode;
-  elById('modal-pilihan-kilat')?.classList.remove('show');
-  const isPerm = mode === 'permanen';
-  elById('judul-modal-kilat').innerText = isPerm ? 'Tambah Produk Permanen' : 'Tambah Produk Sementara';
-  elById('grup-kilat-beli').style.display = isPerm ? 'block' : 'none';
-  elById('grup-kilat-stok').style.display = isPerm ? 'block' : 'none';
-  elById('form-kilat-input').reset();
-  elById('kilat-stok').value = '10';
-  elById('modal-form-kilat')?.classList.add('show');
-}
-
-elById('form-kilat-input')?.addEventListener('submit', e => {
-  e.preventDefault();
-  const nama = elById('kilat-nama').value.trim();
-  const jual = parseInt(elById('kilat-jual').value, 10) || 0;
-  if (modeTambahKilat === 'permanen') {
-    daftarProduk.push({
-      nama, kategori: 'Umum',
-      beli: parseInt(elById('kilat-beli').value, 10) || 0,
-      jual,
-      stok: parseInt(elById('kilat-stok').value, 10) || 0,
-      kode: 'SKU-' + Math.floor(1000000000 + Math.random() * 9000000000)
-    });
-    simpanProdukDb();
-    renderDaftarProduk();
-  } else {
-    keranjangBelanja.push({ nama, kode: 'TMP-' + Date.now(), harga: jual, beli: 0, qty: 1 });
-    perbaruiTampilanKeranjang();
-  }
-  elById('modal-form-kilat')?.classList.remove('show');
+selMetode?.addEventListener('change', () => {
+  sinkronFormKredit();
+  hitungKembalianOtomatis();
 });
 
 elById('btn-tambah-dadakan')?.addEventListener('click', () => {
@@ -450,17 +469,6 @@ elById('btn-tambah-dadakan')?.addEventListener('click', () => {
   elById('dadakan-jual').value = '';
   perbaruiTampilanKeranjang();
 });
-
-const selMetode = elById('select-metode-bayar');
-const grupKredit = elById('grup-pelanggan-kredit');
-const inpNamaKredit = elById('input-nama-pelanggan-kredit');
-const inpDpKredit = elById('input-dp-kredit');
-
-function sinkronFormKredit() {
-  if (!grupKredit || !selMetode) return;
-  grupKredit.style.display = selMetode.value === 'KREDIT' ? 'block' : 'none';
-}
-selMetode?.addEventListener('change', sinkronFormKredit);
 
 elById('btn-bayar-sekarang')?.addEventListener('click', () => {
   if (!keranjangBelanja.length) return alert('Keranjang kosong!');
@@ -478,9 +486,9 @@ elById('btn-bayar-sekarang')?.addEventListener('click', () => {
     if (!db || db.stok < item.qty) return alert(`❌ Stok "${item.nama}" tidak cukup.`);
   }
 
-  const totalHarga = keranjangBelanja.reduce((s, x) => s + x.harga * x.qty, 0);
-  const totalModal = keranjangBelanja.reduce((s, x) => s + (x.beli || 0) * x.qty, 0);
-  const totalItem = keranjangBelanja.reduce((s, x) => s + x.qty, 0);
+  const totalHarga = keranjangBelanja.reduce((s, x) => s + (x.harga || 0) * (x.qty || 1), 0);
+  const totalModal = keranjangBelanja.reduce((s, x) => s + (x.beli || 0) * (x.qty || 1), 0);
+  const totalItem = keranjangBelanja.reduce((s, x) => s + (x.qty || 1), 0);
   const uangDiterimaRaw = parseInt(elById('input-uang-diterima')?.value, 10);
   const uangDiterima = (!isNaN(uangDiterimaRaw) && uangDiterimaRaw > 0) ? uangDiterimaRaw : totalHarga;
 
@@ -540,6 +548,7 @@ elById('btn-bayar-sekarang')?.addEventListener('click', () => {
     : `Total (${metode}): Rp ${formatRupiah(totalHarga)}`;
   renderPreviewStrukSukses(transaksiTerakhir);
   elById('modal-sukses')?.classList.add('show');
+  dorongStateHistori();
 });
 
 /* --- [KALKULATOR] --- */
@@ -650,6 +659,7 @@ elById('form-digital')?.addEventListener('submit', e => {
   elById('teks-sukses-total').innerText = `Status: ${status} | Total: Rp ${formatRupiah(trx.totalHarga)}`;
   renderPreviewStrukSukses(transaksiTerakhir);
   elById('modal-sukses')?.classList.add('show');
+  dorongStateHistori();
 });
 
 /* --- [UTANG] --- */
@@ -671,8 +681,8 @@ function renderDaftarUtang() {
   const buatCard = (u, idx) => `
     <div class="item-utang-card">
       <div>
-        <b>${u.pelanggan}</b> <span class="${u.lunas ? 'badge-lunas' : 'badge-utang'}">${u.lunas ? 'Lunas' : 'Belum Lunas'}</span><br>
-        <small style="color:#64748b;">${u.tanggal} • ${u.ringkasan}</small><br>
+        <b>${escapeHtml(u.pelanggan)}</b> <span class="${u.lunas ? 'badge-lunas' : 'badge-utang'}">${u.lunas ? 'Lunas' : 'Belum Lunas'}</span><br>
+        <small style="color:#64748b;">${escapeHtml(u.tanggal)} • ${escapeHtml(u.ringkasan)}</small><br>
         <span style="font-size:0.85rem;">Sisa: <b style="color:${u.lunas ? '#16a34a' : '#d63031'};">Rp ${formatRupiah(u.sisa)}</b></span>
       </div>
       ${u.lunas ? '' : `<button type="button" class="btn-lunasi-utang" data-aksi-utang="bayar" data-idx="${idx}">Bayar</button>`}
@@ -828,7 +838,7 @@ function renderDasbor() {
   const utama = rList.filter(t => t.metodeBayar !== 'PELUNASAN_KREDIT').slice(0, 3);
   wr.innerHTML = utama.length ? utama.map(t => `
     <div class="item-riwayat-mini">
-      <div><b>${t.tanggal}</b><br><small>${t.totalItem} Item${t.metodeBayar ? ' • ' + t.metodeBayar : ''}</small></div>
+      <div><b>${escapeHtml(t.tanggal)}</b><br><small>${t.totalItem} Item${t.metodeBayar ? ' • ' + escapeHtml(t.metodeBayar) : ''}</small></div>
       <b style="color:#27ae60;">Rp ${formatRupiah(t.totalHarga)}</b>
     </div>`).join('') : '<p style="text-align:center; color:#888;">Tidak ada transaksi pada periode ini.</p>';
 }
@@ -863,12 +873,10 @@ function renderRiwayatTransaksi() {
     ? `<div class="riwayat-kp-list">${hasil.map(({ t, idxAsli }) => {
         const w = formatKolomWaktuKP(t);
         const pendapatan = t.status === 'Gagal' ? 0 : (t.totalHarga || 0);
-        const keuntungan = t.status === 'Gagal' ? 0 : Math.max(0, (t.totalHarga || 0) - (t.totalModal || 0));
-        const infoTambahan = [
-          t.metodeBayar || 'TUNAI',
-          t.pelanggan ? `${t.pelanggan} (Sisa Rp ${formatRupiah(t.sisaUtang || 0)})` : '',
-          (t.items || []).map(x => `${x.nama} ${x.qty}x`).join(', ')
-        ].filter(Boolean).join(' • ');
+        const keuntungan = t.status === 'Gagal' ? 0 : ((t.totalHarga || 0) - (t.totalModal || 0));
+        const labelKeuntungan = keuntungan < 0
+          ? `-Rp ${formatRupiah(Math.abs(keuntungan))}`
+          : `Rp ${formatRupiah(keuntungan)}`;
 
         return `
           <div class="item-riwayat-card kp-row" data-index="${idxAsli}">
@@ -883,8 +891,7 @@ function renderRiwayatTransaksi() {
               <div class="kp-label">Pendapatan</div>
               <div class="kp-nominal">Rp ${formatRupiah(pendapatan)}</div>
               <div class="kp-label">Keuntungan</div>
-              <div class="kp-nominal laba">Rp ${formatRupiah(keuntungan)}</div>
-              <div class="kp-sub-info">${infoTambahan}</div>
+              <div class="kp-nominal laba ${keuntungan < 0 ? 'negatif' : ''}">${labelKeuntungan}</div>
             </div>
             <div class="kp-aksi-col">
               <button type="button" class="kp-btn-hapus" data-hapus-riwayat="${idxAsli}" title="Hapus" aria-label="Hapus transaksi">
@@ -987,7 +994,7 @@ function renderLaporanPenjualan() {
       <tbody>
         ${rows.map(r => `
           <tr>
-            <td><b>${r.nama}</b><br><small style="color:#64748b;">${r.kode}</small></td>
+            <td><b>${escapeHtml(r.nama)}</b><br><small style="color:#64748b;">${escapeHtml(r.kode)}</small></td>
             <td class="num">${r.stokAwal}</td>
             <td class="num">${r.stokAkhir}</td>
             <td class="num">${r.terjual}</td>
@@ -1072,7 +1079,7 @@ function renderManajemenStok() {
   if (!wr) return;
   wr.innerHTML = daftarProduk.map((p, i) => `
     <div class="item-stok-card">
-      <div><b>${p.nama}</b><br><small>SKU: ${p.kode} | Stok: <b>${p.stok}</b></small></div>
+      <div><b>${escapeHtml(p.nama)}</b><br><small>SKU: ${escapeHtml(p.kode)} | Stok: <b>${p.stok}</b></small></div>
       <button type="button" class="btn-tambah-stok" data-aksi="tambah-stok" data-index="${i}">+ Stok</button>
     </div>`).join('') || '<p style="text-align:center; color:#888;">Belum ada produk.</p>';
 }
@@ -1141,8 +1148,8 @@ function renderPreviewStrukSukses(trx) {
 
   box.innerHTML = `
     <div class="struk-preview-head">
-      <b>${profil.nama}</b>
-      <small>No. TRX: ${noStruk}</small>
+      <b>${escapeHtml(profil.nama)}</b>
+      <small>No. TRX: ${escapeHtml(noStruk)}</small>
       <small>Tanggal: ${tgl}, ${jam.slice(0, 5)}</small>
     </div>
     ${(trx.items || []).map(i => {
@@ -1150,7 +1157,7 @@ function renderPreviewStrukSukses(trx) {
       const sub = qty * (i.harga || 0);
       return `
         <div class="struk-preview-item">
-          <span>${i.nama}</span>
+          <span>${escapeHtml(i.nama)}</span>
           <span>x${qty}</span>
           <span>Rp ${formatRupiah(sub)}</span>
         </div>`;
@@ -1290,9 +1297,9 @@ function prosesCetakStrukObj(trx) {
 
   area.innerHTML = `
     <div class="struk-58-header">
-      <div class="struk-58-title">${profil.nama}</div>
-      <div>${profil.alamat || ''}</div>
-      <div class="struk-58-ref">${refKode}</div>
+      <div class="struk-58-title">${escapeHtml(profil.nama)}</div>
+      <div>${escapeHtml(profil.alamat || '')}</div>
+      <div class="struk-58-ref">${escapeHtml(refKode)}</div>
     </div>
     <hr class="struk-58-hr">
     <div class="struk-58-meta">
@@ -1301,7 +1308,7 @@ function prosesCetakStrukObj(trx) {
         <div>${jam}</div>
         <div>${noStruk}</div>
       </div>
-      <div class="struk-58-right">${trx.pelanggan || ''}</div>
+      <div class="struk-58-right">${escapeHtml(trx.pelanggan || '')}</div>
     </div>
     <hr class="struk-58-hr">
     <div class="struk-58-items">
@@ -1311,7 +1318,7 @@ function prosesCetakStrukObj(trx) {
         const sub = qty * harga;
         return `
           <div class="struk-58-item">
-            <div class="struk-58-item-nama">${i.nama}</div>
+            <div class="struk-58-item-nama">${escapeHtml(i.nama)}</div>
             <div class="struk-58-item-sub">
               <span>${qty} x ${formatRupiah(harga)}</span>
               <span>Rp ${formatRupiah(sub)}</span>
@@ -1325,7 +1332,7 @@ function prosesCetakStrukObj(trx) {
       <div class="struk-58-row"><span>${labelBayar}</span><span>Rp ${formatRupiah(uangBayar)}</span></div>
       <div class="struk-58-row"><span>Kembali</span><span>Rp ${formatRupiah(kembali)}</span></div>
     </div>
-    ${profil.footer ? `<div class="struk-58-footer">${profil.footer}</div>` : ''}
+    ${profil.footer ? `<div class="struk-58-footer">${escapeHtml(profil.footer)}</div>` : ''}
   `;
   window.print();
 }
@@ -1366,9 +1373,9 @@ function renderPreviewStruk() {
 
   box.innerHTML = `
     <div class="struk-ui-header">
-      <h4>${profil.nama}</h4>
-      <small style="color:#64748b;">${profil.alamat || ''}</small><br>
-      <small style="color:#64748b;">${refKode}</small>
+      <h4>${escapeHtml(profil.nama)}</h4>
+      <small style="color:#64748b;">${escapeHtml(profil.alamat || '')}</small><br>
+      <small style="color:#64748b;">${escapeHtml(refKode)}</small>
     </div>
     <div class="struk-58-meta" style="margin-bottom:8px;">
       <div>
@@ -1376,7 +1383,7 @@ function renderPreviewStruk() {
         <div>${jam}</div>
         <div>${noStruk}</div>
       </div>
-      <div class="struk-58-right">${trx.pelanggan || metode}</div>
+      <div class="struk-58-right">${escapeHtml(trx.pelanggan || metode)}</div>
     </div>
     <div>
       ${items.map((it, i) => {
@@ -1384,7 +1391,7 @@ function renderPreviewStruk() {
         return `
           <div class="struk-item-row">
             <div>
-              <b>${it.nama}</b><br>
+              <b>${escapeHtml(it.nama)}</b><br>
               <small style="color:#64748b;">${qty} x ${formatRupiah(harga)} = <b>Rp ${formatRupiah(qty * harga)}</b></small>
             </div>
             <div class="struk-edit-harga-grup">
@@ -1411,7 +1418,7 @@ function renderPreviewStruk() {
         <span>DP: <b>Rp ${formatRupiah(trx.dp || 0)}</b></span>
         <span style="color:#dc2626;">Sisa Utang: <b>Rp ${formatRupiah(trx.sisaUtang || 0)}</b></span>
       </div>` : ''}
-    ${profil.footer ? `<p style="text-align:center; margin:10px 0 0; font-size:0.8rem; color:#64748b;">${profil.footer}</p>` : ''}
+    ${profil.footer ? `<p style="text-align:center; margin:10px 0 0; font-size:0.8rem; color:#64748b;">${escapeHtml(profil.footer)}</p>` : ''}
   `;
 }
 
@@ -1433,11 +1440,14 @@ btnClearCari?.addEventListener('click', () => {
 document.addEventListener('click', function(e) {
   if (e.target.closest('#btn-nav-keranjang')) {
     e.preventDefault();
-    return elById('modal-keranjang')?.classList.add('show');
+    elById('modal-keranjang')?.classList.add('show');
+    dorongStateHistori();
+    return;
   }
   if (e.target.closest('#btn-buka-scanner-kasir')) {
     e.preventDefault();
     bukaScannerKasir();
+    dorongStateHistori();
     return;
   }
   if (e.target.closest('#btn-buka-pilihan-kilat')) {
@@ -1445,6 +1455,7 @@ document.addEventListener('click', function(e) {
     const modalKilat = elById('modal-pilihan-kilat');
     if (!modalKilat) return alert('Modal pilihan kilat (#modal-pilihan-kilat) belum ada di HTML.');
     modalKilat.classList.add('show');
+    dorongStateHistori();
     return;
   }
 
@@ -1465,7 +1476,9 @@ document.addEventListener('click', function(e) {
   if (btnPlus) return tambahKeKeranjangByIndeks(parseInt(btnPlus.dataset.counterPlus, 10));
 
   if (e.target.closest('#floating-quick-cart') || e.target.closest('#btn-quick-cart-buka')) {
-    return elById('modal-keranjang')?.classList.add('show');
+    elById('modal-keranjang')?.classList.add('show');
+    dorongStateHistori();
+    return;
   }
 
   if (e.target.closest('#btn-bersihkan-keranjang')) {
@@ -1496,7 +1509,7 @@ document.addEventListener('click', function(e) {
 
   const btnCash = e.target.closest('[data-cash]');
   if (btnCash) {
-    const totalHarga = keranjangBelanja.reduce((s, x) => s + x.harga * x.qty, 0);
+    const totalHarga = keranjangBelanja.reduce((s, x) => s + (x.harga || 0) * (x.qty || 1), 0);
     const val = btnCash.dataset.cash;
     const inp = elById('input-uang-diterima');
     if (inp) {
@@ -1570,7 +1583,9 @@ document.addEventListener('click', function(e) {
     aktifRiwayatIdx = idx;
     elById('aksi-riwayat-judul').innerText = `Rp ${formatRupiah(trx.totalHarga || 0)}`;
     elById('aksi-riwayat-sub').innerText = `${trx.tanggal || '-'} • ${trx.metodeBayar || 'TUNAI'}`;
-    return elById('modal-aksi-riwayat')?.classList.add('show');
+    elById('modal-aksi-riwayat')?.classList.add('show');
+    dorongStateHistori();
+    return;
   }
 
   const btnUtang = e.target.closest('[data-aksi-utang="bayar"]');
@@ -1656,6 +1671,7 @@ document.addEventListener('click', function(e) {
     elById('stiker-harga').innerText = 'Rp ' + formatRupiah(p.jual);
     if (typeof JsBarcode === 'function') JsBarcode('#stiker-barcode', p.kode, { format: 'CODE128', width: 1.4, height: 38, displayValue: true });
     elById('modal-stiker')?.classList.add('show');
+    dorongStateHistori();
   } else if (aksi === 'qty') ubahQty(idx, parseInt(aksiEl.dataset.delta, 10));
   else if (aksi === 'tambah-stok') {
     const t = parseInt(prompt('Jumlah stok masuk:', '10'), 10);
@@ -1663,18 +1679,56 @@ document.addEventListener('click', function(e) {
   }
 });
 
+// SATU-SATUNYA listener input untuk [data-cart-price] (tanpa render ulang DOM)
 document.addEventListener('input', function(e) {
   const inpPrice = e.target.closest('[data-cart-price]');
-  if (inpPrice) {
-    const idx = parseInt(inpPrice.dataset.cartPrice, 10);
-    if (keranjangBelanja[idx]) {
-      keranjangBelanja[idx].harga = Math.max(0, parseInt(inpPrice.value, 10) || 0);
-      perbaruiTampilanKeranjang();
-    }
-  }
+  if (!inpPrice) return;
+
+  const idx = parseInt(inpPrice.dataset.cartPrice, 10);
+  const item = keranjangBelanja[idx];
+  if (!item) return;
+
+  const hanyaAngka = inpPrice.value.replace(/\D/g, '');
+  const hargaBaru = hanyaAngka === '' ? 0 : parseInt(hanyaAngka, 10);
+  item.harga = hargaBaru;
+
+  const row = inpPrice.closest('.item-keranjang-row');
+  const subEl = row?.querySelector('.item-keranjang-subtotal b');
+  if (subEl) subEl.textContent = 'Rp ' + formatRupiah(hargaBaru * (item.qty || 1));
+
+  updateRingkasanKeranjangSaja();
+});
+
+// Rapikan nilai input harga saat selesai mengetik (blur)
+document.addEventListener('blur', function(e) {
+  const inpPrice = e.target.closest('[data-cart-price]');
+  if (!inpPrice) return;
+
+  const idx = parseInt(inpPrice.dataset.cartPrice, 10);
+  const item = keranjangBelanja[idx];
+  if (!item) return;
+
+  const hanyaAngka = inpPrice.value.replace(/\D/g, '');
+  const bersih = hanyaAngka === '' ? 0 : parseInt(hanyaAngka, 10);
+  item.harga = bersih;
+  inpPrice.value = String(bersih);
+
+  updateRingkasanKeranjangSaja();
+}, true);
+
+document.addEventListener('focusin', function(e) {
+  const inp = e.target.closest('[data-counter-input], [data-cart-qty-input]');
+  if (inp) inp.select();
+});
+
+document.addEventListener('keydown', function(e) {
+  const inp = e.target.closest('[data-counter-input], [data-cart-qty-input], [data-cart-price]');
+  if (inp && e.key === 'Enter') inp.blur();
 });
 
 document.addEventListener('change', function(e) {
+  if (e.target.closest('[data-cart-price]')) return;
+
   const inpCounter = e.target.closest('[data-counter-input]');
   if (inpCounter) {
     const idx = parseInt(inpCounter.dataset.counterInput, 10);
@@ -1721,6 +1775,7 @@ elById('btn-aksi-tampil-struk')?.addEventListener('click', () => {
   elById('modal-aksi-riwayat')?.classList.remove('show');
   renderPreviewStruk();
   elById('modal-preview-struk')?.classList.add('show');
+  dorongStateHistori();
 });
 elById('btn-aksi-detail')?.addEventListener('click', () => {
   const trx = ambilRiwayat()[aktifRiwayatIdx];
@@ -1728,19 +1783,20 @@ elById('btn-aksi-detail')?.addEventListener('click', () => {
   if (!trx) return;
   const laba = (trx.totalHarga || 0) - (trx.totalModal || 0);
   elById('isi-detail-riwayat').innerHTML = `
-    <div class="detail-riwayat-row"><span>Tanggal</span><b>${trx.tanggal || '-'}</b></div>
-    <div class="detail-riwayat-row"><span>Metode Bayar</span><b>${trx.metodeBayar || 'TUNAI'}</b></div>
-    <div class="detail-riwayat-row"><span>Status</span><b>${trx.status || 'Lunas'}</b></div>
-    ${trx.pelanggan ? `<div class="detail-riwayat-row"><span>Pelanggan</span><b>${trx.pelanggan}</b></div>` : ''}
+    <div class="detail-riwayat-row"><span>Tanggal</span><b>${escapeHtml(trx.tanggal || '-')}</b></div>
+    <div class="detail-riwayat-row"><span>Metode Bayar</span><b>${escapeHtml(trx.metodeBayar || 'TUNAI')}</b></div>
+    <div class="detail-riwayat-row"><span>Status</span><b>${escapeHtml(trx.status || 'Lunas')}</b></div>
+    ${trx.pelanggan ? `<div class="detail-riwayat-row"><span>Pelanggan</span><b>${escapeHtml(trx.pelanggan)}</b></div>` : ''}
     ${trx.metodeBayar === 'KREDIT' ? `
       <div class="detail-riwayat-row"><span>DP</span><b>Rp ${formatRupiah(trx.dp || 0)}</b></div>
       <div class="detail-riwayat-row"><span>Sisa Utang</span><b style="color:#dc2626;">Rp ${formatRupiah(trx.sisaUtang || 0)}</b></div>` : ''}
-    ${(trx.items || []).map(x => `<div class="detail-riwayat-row"><span>${x.nama} (${x.qty || 1}x @ Rp ${formatRupiah(x.harga || 0)})</span><b>Rp ${formatRupiah((x.harga || 0) * (x.qty || 1))}</b></div>`).join('')}
+    ${(trx.items || []).map(x => `<div class="detail-riwayat-row"><span>${escapeHtml(x.nama)} (${x.qty || 1}x @ Rp ${formatRupiah(x.harga || 0)})</span><b>Rp ${formatRupiah((x.harga || 0) * (x.qty || 1))}</b></div>`).join('')}
     <div class="detail-riwayat-row"><span>Modal</span><b>Rp ${formatRupiah(trx.totalModal || 0)}</b></div>
     <div class="detail-riwayat-row"><span>Estimasi Laba</span><b style="color:#16a34a;">Rp ${formatRupiah(laba)}</b></div>
     <div class="detail-riwayat-row"><span>Total</span><b style="color:#007bff;">Rp ${formatRupiah(trx.totalHarga || 0)}</b></div>
   `;
   elById('modal-detail-riwayat')?.classList.add('show');
+  dorongStateHistori();
 });
 elById('btn-aksi-edit')?.addEventListener('click', () => {
   const trx = ambilRiwayat()[aktifRiwayatIdx];
@@ -1753,6 +1809,7 @@ elById('btn-aksi-edit')?.addEventListener('click', () => {
   elById('edit-trx-sisa').value = trx.sisaUtang ?? 0;
   elById('edit-trx-total').value = trx.totalHarga ?? 0;
   elById('modal-edit-riwayat')?.classList.add('show');
+  dorongStateHistori();
 });
 elById('form-edit-riwayat')?.addEventListener('submit', e => {
   e.preventDefault();
@@ -1882,3 +1939,4 @@ renderDasbor();
 renderDaftarUtang();
 sinkronFormKredit();
 sinkronDigital();
+initNavigasiHistory();

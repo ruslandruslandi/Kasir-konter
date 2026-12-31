@@ -8,7 +8,7 @@
    - [KATALOG]   : Tabs, chip kategori, daftar produk, & counter
    - [NAV]       : Floating Quick-Cart Bar & Bottom Navigation
    - [MODALS]    : Overlay, sheet, drag handle, header Bersihkan Semua, dadakan, sukses + preview struk, & struk 58mm
-   - [FORMS]     : Keranjang inline, ikon hapus, form, kalkulator, riwayat, & print
+   - [FORMS]     : Keranjang inline, ikon hapus, form, kalkulator, riwayat ledger mockup, & print
 ============================================================================ */
 
 /* [THEME] */
@@ -1408,22 +1408,129 @@ body {
 .calc-btn.eq { background: var(--brand); color: #fff; }
 .calc-btn.zero { grid-column: span 2; }
 
+/* Riwayat Ledger Mockup */
 .ringkasan-metode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
 .pill-metode { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; font-size: 0.76rem; }
-.riwayat-kp-list { display: flex; flex-direction: column; gap: 8px; }
-.item-riwayat-card.kp-row { display: grid; grid-template-columns: 74px 1fr 34px; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; align-items: center; cursor: pointer; }
-.kp-waktu-col { border-right: 1px solid var(--border); padding-right: 8px; text-align: center; }
-.kp-jam { font-size: 0.68rem; color: var(--muted); display: block; }
-.kp-tgl-wrap { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.kp-tgl-hari { font-size: 1.2rem; font-weight: 800; }
-.kp-tgl-meta { display: flex; flex-direction: column; font-size: 0.65rem; line-height: 1.1; text-align: left; }
-.kp-label { font-size: 0.68rem; color: var(--muted); }
-.kp-nominal { font-size: 0.9rem; font-weight: 700; }
-.kp-nominal.laba { color: var(--success); }
-.kp-sub-info { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-.kp-aksi-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.kp-btn-hapus { border: 0; background: #fee2e2; color: var(--danger); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
-.kp-panah { color: #94a3b8; font-size: 0.85rem; }
+
+.riwayat-kp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.item-riwayat-card.kp-row {
+  display: grid;
+  grid-template-columns: 108px 1fr 48px;
+  gap: 12px;
+  background: var(--card);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 16px 14px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.item-riwayat-card.kp-row:last-child {
+  border-bottom: 0;
+}
+
+.kp-waktu-col {
+  border-right: 0;
+  padding-right: 4px;
+  text-align: left;
+}
+
+.kp-jam {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  display: block;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-tgl-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.kp-tgl-hari {
+  font-size: 2.35rem;
+  line-height: 1;
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-tgl-meta {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.kp-tgl-meta b {
+  font-weight: 600;
+}
+
+.kp-nilai-col {
+  min-width: 0;
+}
+
+.kp-label {
+  font-size: 0.92rem;
+  font-style: italic;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.kp-nominal {
+  font-size: 1.38rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kp-nominal.laba,
+.kp-nominal.negatif {
+  color: var(--text);
+}
+
+.kp-aksi-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.kp-btn-hapus {
+  border: 0;
+  background: transparent;
+  color: #c92a2a;
+  width: 34px;
+  height: 34px;
+  font-size: 1.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.kp-panah {
+  color: #2b8a9e;
+  font-size: 1.3rem;
+}
 
 .struk-ui-header { text-align: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 8px; margin-bottom: 8px; }
 .struk-ui-header h4 { margin: 0 0 2px; }
