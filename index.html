@@ -5,7 +5,7 @@
    - [SIDEBAR]   : Drawer navigasi samping & tombol header atas
    - [PAGES]     : Kasir, Produk, Form Produk, Riwayat, Dasbor, Utang, Laporan, Pengaturan
    - [FLOATING]  : Floating Quick-Cart Bar & Bottom Navigation 5 Menu (Keranjang Tengah)
-   - [MODALS]    : Keranjang (dadakan + checkout), Scanner, Kilat, Sukses, Stiker, Riwayat
+   - [MODALS]    : Keranjang (dadakan + checkout + Bersihkan Semua), Scanner, Kilat, Sukses, Stiker, Riwayat
    - [PRINT]     : Area cetak thermal 58mm & skrip library
 ============================================================================ -->
 <!DOCTYPE html>
@@ -16,7 +16,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Aplikasi Kasir Pintar - MINI STORE</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- [SIDEBAR] -->
@@ -66,7 +66,6 @@
         <h3>Pilih Produk</h3>
       </div>
 
-      <!-- Baris Pencarian + Barcode di dalam + Tombol + di luar kanan -->
       <div class="search-action-row">
         <div class="search-box-kasir">
           <i class="fa-solid fa-magnifying-glass search-icon-kasir"></i>
@@ -306,12 +305,20 @@
 
     <!-- HALAMAN LAPORAN PENJUALAN -->
     <section id="halaman-laporan-penjualan" class="halaman">
-      <h3>Laporan Penjualan</h3>
+      <div class="page-header-row">
+        <h3>Laporan Produk Katalog</h3>
+        <button type="button" id="btn-export-csv-laporan" class="btn-add-primary">
+          <i class="fa-solid fa-file-csv"></i> Download CSV
+        </button>
+      </div>
+      <div id="laporan-section-filter"></div>
       <div class="stat-grid">
         <div class="stat-card"><span>Total Transaksi</span><b id="rep-total-trx">0</b></div>
         <div class="stat-card"><span>Total Terjual</span><b id="rep-total-qty">0 Pcs</b></div>
+        <div class="stat-card"><span>Total Penjualan</span><b id="rep-total-omset">Rp 0</b></div>
+        <div class="stat-card"><span>Laba Bersih</span><b id="rep-total-laba" style="color:#16a34a;">Rp 0</b></div>
       </div>
-      <div id="ringkasan-produk-terjual"></div>
+      <div id="ringkasan-produk-terjual" class="tabel-scroll-wrap"></div>
     </section>
 
     <!-- HALAMAN PENGATURAN -->
@@ -389,7 +396,14 @@
     <div class="modal-content modal-sheet">
       <div class="modal-header">
         <h3><i class="fa-solid fa-cart-shopping" style="color:#007bff;"></i> Keranjang Belanja</h3>
-        <button type="button" id="btn-tutup-keranjang" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
+        <div class="modal-header-actions">
+          <button type="button" id="btn-bersihkan-keranjang" class="btn-bersihkan-semua">
+            <i class="fa-solid fa-trash-can"></i> Bersihkan Semua
+          </button>
+          <button type="button" id="btn-tutup-keranjang" class="btn-close-modal" aria-label="Tutup keranjang">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
       </div>
 
       <div class="tambah-dadakan-box">
@@ -624,17 +638,38 @@
 
   <!-- [PRINT] -->
   <div id="struk-print-area" class="print-only">
-    <div style="text-align:center;">
-      <h3 style="margin:0;">MINI STORE</h3>
-      <small id="struk-tanggal"></small>
+    <div class="struk-58-header">
+      <div class="struk-58-title">CSOSDP1201</div>
+      <div>jl.raya cidaun</div>
+      <div class="struk-58-ref">-</div>
     </div>
-    <hr>
-    <div id="struk-items-container"></div>
-    <hr>
-    <div style="display:flex; justify-content:space-between; font-weight:bold;">
-      <span>TOTAL</span>
-      <span id="struk-total"></span>
+    <hr class="struk-58-hr">
+    <div class="struk-58-meta">
+      <div>
+        <div id="struk-tanggal">-</div>
+        <div id="struk-jam">-</div>
+        <div id="struk-nomor">No.0-001</div>
+      </div>
+      <div id="struk-pelanggan" class="struk-58-right"></div>
     </div>
+    <hr class="struk-58-hr">
+    <div id="struk-items-container" class="struk-58-items"></div>
+    <hr class="struk-58-hr">
+    <div class="struk-58-sum">
+      <div class="struk-58-row">
+        <span>Total</span>
+        <span id="struk-total">Rp 0</span>
+      </div>
+      <div class="struk-58-row">
+        <span id="struk-label-bayar">Bayar (Cash)</span>
+        <span id="struk-bayar">Rp 0</span>
+      </div>
+      <div class="struk-58-row">
+        <span>Kembali</span>
+        <span id="struk-kembali">Rp 0</span>
+      </div>
+    </div>
+    <div id="struk-footer" class="struk-58-footer"></div>
   </div>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>

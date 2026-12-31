@@ -5,12 +5,12 @@
    - [DB]        : Helper format angka & akses localStorage
    - [NAV]       : Navigasi halaman & menu sidebar
    - [KATALOG]   : Filter kategori, pencarian, list produk, & form produk
-   - [KERANJANG] : Direct counter, input qty, quick-cart, nav-cart-count, scanner, dadakan, checkout
+   - [KERANJANG] : Direct counter, input qty, hapus item, subtotal, quick-cart, nav-cart-count, scanner, dadakan, checkout
    - [KALKULATOR]: Hitung manual & tambah ke keranjang
    - [DIGITAL]   : Pulsa, PLN, tarik/setor tunai, e-wallet
    - [UTANG]     : Render utang di dasbor & halaman utang
-   - [LAPORAN]   : Filter tanggal global, dasbor, riwayat, penjualan, laba rugi, stok
-   - [STRUK]     : Cetak, share WA, preview edit harga, & event delegation (termasuk nav tengah)
+   - [LAPORAN]   : Filter tanggal global, dasbor, riwayat, laporan katalog + CSV + laba bersih, laba rugi, stok
+   - [STRUK]     : Struk 58mm, cetak, share WA, preview edit harga, & event delegation
    - [BACKUP]    : Profil toko, backup/restore JSON, reset, & boot
 ============================================================================ */
 
@@ -79,6 +79,9 @@ function bukaHalaman(targetId, navDipilih = null) {
   } else if (targetId === 'halaman-laba-rugi') {
     pastikanElemenFilterTanggal('lr-section-filter');
     hitungLaporanLabaRugi();
+  } else if (targetId === 'halaman-laporan-penjualan') {
+    pastikanElemenFilterTanggal('laporan-section-filter');
+    renderLaporanPenjualan();
   } else if (targetId === 'halaman-produk' || targetId === 'halaman-kasir') {
     renderDaftarProduk();
   }
@@ -257,20 +260,34 @@ function perbaruiTampilanKeranjang() {
   const wadahIsi = elById('isi-keranjang');
 
   keranjangBelanja.forEach((item, i) => {
-    totalItem += item.qty;
-    totalHarga += item.harga * item.qty;
+    const qty = item.qty || 1;
+    const harga = item.harga || 0;
+    const subtotal = qty * harga;
+    totalItem += qty;
+    totalHarga += subtotal;
+
     html += `
       <div class="item-keranjang-row" data-cart-index="${i}">
         <div class="item-keranjang-info">
-          <h4 class="item-keranjang-title">${item.nama}</h4>
-          <div class="cart-price-input-wrapper">
-            <span class="cart-price-label">Rp</span>
-            <input type="number" class="cart-price-input" data-cart-price="${i}" value="${item.harga}" min="0">
+          <div class="item-keranjang-top">
+            <div class="item-keranjang-title-wrap">
+              <h4 class="item-keranjang-title">${item.nama}</h4>
+              <button type="button" class="btn-cart-remove-inline" data-cart-remove="${i}" title="Hapus item" aria-label="Hapus item">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+          <div class="item-keranjang-meta">
+            <div class="cart-price-input-wrapper">
+              <span class="cart-price-label">Rp</span>
+              <input type="number" class="cart-price-input" data-cart-price="${i}" value="${harga}" min="0">
+            </div>
+            <span class="item-keranjang-subtotal">Sub: <b>Rp ${formatRupiah(subtotal)}</b></span>
           </div>
         </div>
         <div class="cart-counter-group">
           <button type="button" class="btn-cart-qty" data-cart-min="${i}"><i class="fa-solid fa-minus"></i></button>
-          <input type="number" class="input-cart-qty" data-cart-qty-input="${i}" value="${item.qty}" min="0">
+          <input type="number" class="input-cart-qty" data-cart-qty-input="${i}" value="${qty}" min="0">
           <button type="button" class="btn-cart-qty" data-cart-plus="${i}"><i class="fa-solid fa-plus"></i></button>
         </div>
       </div>`;
@@ -280,7 +297,9 @@ function perbaruiTampilanKeranjang() {
   if (elById('nav-cart-count')) elById('nav-cart-count').innerText = totalItem;
   if (elById('quick-cart-total-rp')) elById('quick-cart-total-rp').innerText = 'Rp ' + formatRupiah(totalHarga);
   if (elById('total-harga-keranjang')) elById('total-harga-keranjang').innerText = 'Rp ' + formatRupiah(totalHarga);
-  if (wadahIsi) wadahIsi.innerHTML = html || '<p style="text-align:center; color:#888; padding: 20px 0;">Keranjang kosong.</p>';
+  if (wadahIsi) {
+    wadahIsi.innerHTML = html || '<p style="text-align:center; color:#888; padding: 20px 0;">Keranjang kosong.</p>';
+  }
 
   hitungKembalianOtomatis();
   updateVisibilitasFloatingCart();
@@ -306,12 +325,20 @@ function hitungKembalianOtomatis() {
   if (boxQuickCash) boxQuickCash.style.display = 'flex';
   if (boxKembalian) boxKembalian.style.display = 'flex';
 
-  const uangDiterima = parseInt(inpUang?.value, 10) || 0;
-  const kembalian = Math.max(0, uangDiterima - totalHarga);
+  const rawVal = String(inpUang?.value ?? '').trim();
+  const uangDiterima = parseInt(rawVal, 10) || 0;
+  const selisih = uangDiterima - totalHarga;
 
-  if (teksKembalian) {
-    teksKembalian.innerText = 'Rp ' + formatRupiah(kembalian);
-    teksKembalian.style.color = uangDiterima >= totalHarga ? '#166534' : '#dc2626';
+  if (!teksKembalian) return;
+  if (totalHarga === 0 || rawVal === '') {
+    teksKembalian.innerText = 'Rp 0';
+    teksKembalian.style.color = '#166534';
+  } else if (selisih < 0) {
+    teksKembalian.innerText = 'Kurang Rp ' + formatRupiah(Math.abs(selisih));
+    teksKembalian.style.color = '#dc2626';
+  } else {
+    teksKembalian.innerText = 'Rp ' + formatRupiah(selisih);
+    teksKembalian.style.color = '#166534';
   }
 }
 
@@ -454,6 +481,8 @@ elById('btn-bayar-sekarang')?.addEventListener('click', () => {
   const totalHarga = keranjangBelanja.reduce((s, x) => s + x.harga * x.qty, 0);
   const totalModal = keranjangBelanja.reduce((s, x) => s + (x.beli || 0) * x.qty, 0);
   const totalItem = keranjangBelanja.reduce((s, x) => s + x.qty, 0);
+  const uangDiterimaRaw = parseInt(elById('input-uang-diterima')?.value, 10);
+  const uangDiterima = (!isNaN(uangDiterimaRaw) && uangDiterimaRaw > 0) ? uangDiterimaRaw : totalHarga;
 
   keranjangBelanja.forEach(item => {
     const db = daftarProduk.find(p => p.kode === item.kode);
@@ -464,6 +493,9 @@ elById('btn-bayar-sekarang')?.addEventListener('click', () => {
 
   const tanggal = waktuSekarangLabel();
   const isoTanggal = new Date().toISOString();
+  const rList = ambilRiwayat();
+  const noStruk = `No.0-${String((rList.length || 0) + 1).padStart(3, '0')}`;
+  const refKode = String(Date.now());
 
   if (metode === 'KREDIT') {
     dp = Math.max(0, Math.min(totalHarga, parseInt(inpDpKredit?.value, 10) || 0));
@@ -480,15 +512,15 @@ elById('btn-bayar-sekarang')?.addEventListener('click', () => {
   }
 
   transaksiTerakhir = {
-    tanggal, isoTanggal, metodeBayar: metode,
+    tanggal, isoTanggal, noStruk, refKode, metodeBayar: metode,
     pelanggan: namaPelanggan || undefined,
     dp: metode === 'KREDIT' ? dp : totalHarga,
+    uangDiterima: metode === 'TUNAI' ? uangDiterima : totalHarga,
     sisaUtang: metode === 'KREDIT' ? sisaUtang : 0,
     status: metode === 'KREDIT' && sisaUtang > 0 ? 'Belum Lunas' : 'Lunas',
     items: [...keranjangBelanja], totalItem, totalHarga, totalModal
   };
 
-  const rList = ambilRiwayat();
   rList.unshift(transaksiTerakhir);
   simpanRiwayat(rList);
 
@@ -596,6 +628,8 @@ elById('form-digital')?.addEventListener('submit', e => {
   const trx = {
     tanggal: waktuSekarangLabel(),
     isoTanggal: new Date().toISOString(),
+    noStruk: `No.0-${String((ambilRiwayat().length || 0) + 1).padStart(3, '0')}`,
+    refKode: String(Date.now()),
     metodeBayar: 'DIGITAL',
     status,
     items: [{ nama: `${mapLabel[j]} - ${tujuan}${catatan ? ' (' + catatan + ')' : ''} [${status}]`, kode: 'DIG-' + Date.now(), harga: bayar, beli: isTunai ? 0 : modal, qty: 1 }],
@@ -757,8 +791,10 @@ function perbaruiSemuaModulFilter() {
   pastikanElemenFilterTanggal('dasbor-section-filter');
   pastikanElemenFilterTanggal('filter-waktu-riwayat');
   pastikanElemenFilterTanggal('lr-section-filter');
+  pastikanElemenFilterTanggal('laporan-section-filter');
   renderDasbor();
   renderRiwayatTransaksi();
+  renderLaporanPenjualan();
   hitungLaporanLabaRugi();
 }
 
@@ -867,24 +903,154 @@ elById('btn-hapus-riwayat')?.addEventListener('click', () => {
   }
 });
 
-function renderLaporanPenjualan() {
+function hitungDataLaporanKatalog() {
   const rList = ambilRiwayat().filter(t => cocokFilterWaktu(t, waktuFilterAktif));
-  let qty = 0; const map = {};
+  const mapJual = {};
+  let totalTrx = 0;
+
   rList.forEach(t => {
     if (t.status === 'Gagal') return;
-    qty += t.totalItem || 0;
+    totalTrx += 1;
     (t.items || []).forEach(i => {
-      if (!map[i.nama]) map[i.nama] = { qty: 0, omset: 0 };
-      map[i.nama].qty += i.qty; map[i.nama].omset += i.harga * i.qty;
+      const key = i.kode || i.nama;
+      if (!mapJual[key]) mapJual[key] = { qty: 0, omset: 0, modal: 0 };
+      const qty = parseInt(i.qty, 10) || 0;
+      const harga = parseInt(i.harga, 10) || 0;
+      const beli = parseInt(i.beli, 10) || 0;
+      mapJual[key].qty += qty;
+      mapJual[key].omset += qty * harga;
+      mapJual[key].modal += qty * beli;
     });
   });
-  if (elById('rep-total-trx')) elById('rep-total-trx').innerText = rList.length;
-  if (elById('rep-total-qty')) elById('rep-total-qty').innerText = qty + ' Pcs';
-  if (elById('ringkasan-produk-terjual')) {
-    elById('ringkasan-produk-terjual').innerHTML = Object.keys(map).map(k => `
-      <div class="item-stok-card"><div><b>${k}</b><br><small>Terjual: ${map[k].qty} pcs</small></div><b style="color:#27ae60;">Rp ${formatRupiah(map[k].omset)}</b></div>`).join('') || '<p style="text-align:center; color:#888;">Belum ada data.</p>';
-  }
+
+  const rows = daftarProduk.map(p => {
+    const stat = mapJual[p.kode] || mapJual[p.nama] || { qty: 0, omset: 0, modal: 0 };
+    const stokAkhir = parseInt(p.stok, 10) || 0;
+    const terjual = stat.qty;
+    const stokAwal = stokAkhir + terjual;
+    const totalModal = stat.modal;
+    const totalPenjualan = stat.omset;
+    const labaBersih = totalPenjualan - totalModal;
+
+    return {
+      nama: p.nama,
+      kode: p.kode,
+      stokAwal,
+      stokAkhir,
+      terjual,
+      totalModal,
+      totalPenjualan,
+      labaBersih
+    };
+  });
+
+  return { totalTrx, rows };
 }
+
+function renderLaporanPenjualan() {
+  pastikanElemenFilterTanggal('laporan-section-filter');
+  const { totalTrx, rows } = hitungDataLaporanKatalog();
+
+  const totalStokAwal = rows.reduce((s, r) => s + r.stokAwal, 0);
+  const totalStokAkhir = rows.reduce((s, r) => s + r.stokAkhir, 0);
+  const totalQty = rows.reduce((s, r) => s + r.terjual, 0);
+  const totalOmset = rows.reduce((s, r) => s + r.totalPenjualan, 0);
+  const totalLaba = rows.reduce((s, r) => s + r.labaBersih, 0);
+
+  if (elById('rep-total-trx')) elById('rep-total-trx').innerText = totalTrx;
+  if (elById('rep-total-qty')) elById('rep-total-qty').innerText = totalQty + ' Pcs';
+  if (elById('rep-total-omset')) elById('rep-total-omset').innerText = 'Rp ' + formatRupiah(totalOmset);
+  if (elById('rep-total-laba')) elById('rep-total-laba').innerText = 'Rp ' + formatRupiah(totalLaba);
+
+  const wadah = elById('ringkasan-produk-terjual');
+  if (!wadah) return;
+
+  if (!rows.length) {
+    wadah.innerHTML = '<p style="text-align:center; color:#888; padding:16px;">Belum ada produk di katalog.</p>';
+    return;
+  }
+
+  wadah.innerHTML = `
+    <table class="tabel-laporan">
+      <thead>
+        <tr>
+          <th>Produk</th>
+          <th class="num">Stok Awal</th>
+          <th class="num">Stok Akhir</th>
+          <th class="num">Terjual</th>
+          <th class="num">Total Penjualan</th>
+          <th class="num">Laba Bersih</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td><b>${r.nama}</b><br><small style="color:#64748b;">${r.kode}</small></td>
+            <td class="num">${r.stokAwal}</td>
+            <td class="num">${r.stokAkhir}</td>
+            <td class="num">${r.terjual}</td>
+            <td class="num">Rp ${formatRupiah(r.totalPenjualan)}</td>
+            <td class="num teks-laba">Rp ${formatRupiah(r.labaBersih)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>TOTAL</td>
+          <td class="num">${totalStokAwal}</td>
+          <td class="num">${totalStokAkhir}</td>
+          <td class="num">${totalQty}</td>
+          <td class="num">Rp ${formatRupiah(totalOmset)}</td>
+          <td class="num teks-laba">Rp ${formatRupiah(totalLaba)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  `;
+}
+
+function escapeCsvCell(val) {
+  const s = String(val ?? '');
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+elById('btn-export-csv-laporan')?.addEventListener('click', () => {
+  const { rows } = hitungDataLaporanKatalog();
+  if (!rows.length) return alert('Belum ada produk katalog untuk di-download.');
+
+  const header = ['Nama Produk', 'SKU', 'Stok Awal', 'Stok Akhir', 'Produk Terjual', 'Total Penjualan (Rp)', 'Laba Bersih (Rp)'];
+  const lines = [header.map(escapeCsvCell).join(',')];
+
+  rows.forEach(r => {
+    lines.push([
+      r.nama,
+      r.kode,
+      r.stokAwal,
+      r.stokAkhir,
+      r.terjual,
+      r.totalPenjualan,
+      r.labaBersih
+    ].map(escapeCsvCell).join(','));
+  });
+
+  const totalStokAwal = rows.reduce((s, r) => s + r.stokAwal, 0);
+  const totalStokAkhir = rows.reduce((s, r) => s + r.stokAkhir, 0);
+  const totalQty = rows.reduce((s, r) => s + r.terjual, 0);
+  const totalOmset = rows.reduce((s, r) => s + r.totalPenjualan, 0);
+  const totalLaba = rows.reduce((s, r) => s + r.labaBersih, 0);
+
+  lines.push(['TOTAL', '', totalStokAwal, totalStokAkhir, totalQty, totalOmset, totalLaba].map(escapeCsvCell).join(','));
+
+  const csvBlob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(csvBlob);
+  const a = document.createElement('a');
+  const tgl = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `laporan-produk-katalog-${tgl}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
 
 function hitungLaporanLabaRugi() {
   const rList = ambilRiwayat().filter(t => cocokFilterWaktu(t, waktuFilterAktif));
@@ -912,32 +1078,110 @@ function renderManajemenStok() {
 /* --- [STRUK] --- */
 let aktifRiwayatIdx = -1;
 
+function formatTanggalJamStruk(trx) {
+  const d = ambilDateTransaksi(trx) || new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return {
+    tgl: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    jam: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  };
+}
+
+function ambilMetaPembayaranStruk(trx) {
+  const rList = ambilRiwayat();
+  const noUrut = aktifRiwayatIdx > -1 ? (rList.length - aktifRiwayatIdx) : (rList.length || 1);
+  const noStruk = trx.noStruk || `No.0-${String(Math.max(1, noUrut)).padStart(3, '0')}`;
+  const refKode = trx.refKode || String(Date.now());
+  const metode = trx.metodeBayar || 'TUNAI';
+  const labelBayar = metode === 'TUNAI' ? 'Bayar (Cash)' : `Bayar (${metode})`;
+  const total = trx.totalHarga || 0;
+  const uangBayar = metode === 'KREDIT'
+    ? (trx.dp || 0)
+    : (trx.uangDiterima !== undefined ? trx.uangDiterima : total);
+  const kembali = metode === 'KREDIT' ? 0 : Math.max(0, uangBayar - total);
+
+  return { noStruk, refKode, metode, labelBayar, total, uangBayar, kembali };
+}
+
 function prosesCetakStrukObj(trx) {
   if (!trx) return;
-  elById('struk-tanggal').innerText = trx.tanggal;
-  elById('struk-total').innerText = 'Rp ' + formatRupiah(trx.totalHarga);
-  elById('struk-items-container').innerHTML = (trx.items || []).map(i => `
-    <div><b>${i.nama}</b><br>${i.qty} x Rp ${formatRupiah(i.harga || 0)} = Rp ${formatRupiah((i.harga || 0) * (i.qty || 1))}</div>
-  `).join('');
+  const profil = JSON.parse(localStorage.getItem('profilToko')) || {
+    nama: 'CSOSDP1201',
+    alamat: 'jl.raya cidaun',
+    footer: ''
+  };
+  const { tgl, jam } = formatTanggalJamStruk(trx);
+  const { noStruk, refKode, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
+  const area = elById('struk-print-area');
+  if (!area) return;
+
+  area.innerHTML = `
+    <div class="struk-58-header">
+      <div class="struk-58-title">${profil.nama}</div>
+      <div>${profil.alamat || ''}</div>
+      <div class="struk-58-ref">${refKode}</div>
+    </div>
+    <hr class="struk-58-hr">
+    <div class="struk-58-meta">
+      <div>
+        <div>${tgl}</div>
+        <div>${jam}</div>
+        <div>${noStruk}</div>
+      </div>
+      <div class="struk-58-right">${trx.pelanggan || ''}</div>
+    </div>
+    <hr class="struk-58-hr">
+    <div class="struk-58-items">
+      ${(trx.items || []).map(i => {
+        const qty = i.qty || 1;
+        const harga = i.harga || 0;
+        const sub = qty * harga;
+        return `
+          <div class="struk-58-item">
+            <div class="struk-58-item-nama">${i.nama}</div>
+            <div class="struk-58-item-sub">
+              <span>${qty} x ${formatRupiah(harga)}</span>
+              <span>Rp ${formatRupiah(sub)}</span>
+            </div>
+          </div>`;
+      }).join('')}
+    </div>
+    <hr class="struk-58-hr">
+    <div class="struk-58-sum">
+      <div class="struk-58-row"><span>Total</span><span>Rp ${formatRupiah(total)}</span></div>
+      <div class="struk-58-row"><span>${labelBayar}</span><span>Rp ${formatRupiah(uangBayar)}</span></div>
+      <div class="struk-58-row"><span>Kembali</span><span>Rp ${formatRupiah(kembali)}</span></div>
+    </div>
+    ${profil.footer ? `<div class="struk-58-footer">${profil.footer}</div>` : ''}
+  `;
   window.print();
 }
 
 function prosesBagikanStrukShare(trx) {
   if (!trx) return;
-  const p = JSON.parse(localStorage.getItem('profilToko')) || { nama: 'MINI STORE', footer: 'Terima kasih!' };
-  let t = `🧾 *STRUK - ${p.nama}*\n📅 ${trx.tanggal}\n`;
-  if (trx.metodeBayar) t += `💳 Metode: ${trx.metodeBayar}\n`;
-  if (trx.pelanggan) {
-    t += `👤 Pelanggan: ${trx.pelanggan}\n`;
-    if (trx.metodeBayar === 'KREDIT') {
-      t += `💵 DP: Rp ${formatRupiah(trx.dp || 0)} | Sisa: Rp ${formatRupiah(trx.sisaUtang || 0)}\n`;
-    }
-  }
+  const profil = JSON.parse(localStorage.getItem('profilToko')) || {
+    nama: 'CSOSDP1201',
+    alamat: 'jl.raya cidaun',
+    footer: ''
+  };
+  const { tgl, jam } = formatTanggalJamStruk(trx);
+  const { noStruk, refKode, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
+
+  let t = `*${profil.nama}*\n`;
+  if (profil.alamat) t += `${profil.alamat}\n`;
+  t += `${refKode}\n--------------------------------\n`;
+  t += `${tgl}          ${trx.pelanggan || ''}\n${jam}\n${noStruk}\n--------------------------------\n`;
   (trx.items || []).forEach(i => {
-    const qty = i.qty || 1, harga = i.harga || 0;
-    t += `▪️ ${i.nama} (${qty}x @ Rp ${formatRupiah(harga)}) = Rp ${formatRupiah(qty * harga)}\n`;
+    const qty = i.qty || 1;
+    const harga = i.harga || 0;
+    t += `*${i.nama}*\n${qty} x ${formatRupiah(harga)}        Rp ${formatRupiah(qty * harga)}\n`;
   });
-  t += `*TOTAL: Rp ${formatRupiah(trx.totalHarga || 0)}*\n${p.footer}`;
+  t += `--------------------------------\n`;
+  t += `Total         Rp ${formatRupiah(total)}\n`;
+  t += `${labelBayar}  Rp ${formatRupiah(uangBayar)}\n`;
+  t += `Kembali               Rp ${formatRupiah(kembali)}`;
+  if (profil.footer) t += `\n${profil.footer}`;
+
   if (navigator.share) navigator.share({ title: 'Struk', text: t }).catch(() => {});
   else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
 }
@@ -966,17 +1210,25 @@ function renderPreviewStruk() {
   if (!trx || !box) return;
 
   const profil = JSON.parse(localStorage.getItem('profilToko')) || {
-    nama: 'MINI STORE', alamat: 'Jl. Raya Perdagangan No. 88', footer: 'Terima Kasih Atas Kunjungan Anda!'
+    nama: 'CSOSDP1201', alamat: 'jl.raya cidaun', footer: ''
   };
+  const { tgl, jam } = formatTanggalJamStruk(trx);
+  const { noStruk, refKode, metode, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
   const items = Array.isArray(trx.items) ? trx.items : [];
-  const metode = trx.metodeBayar || 'TUNAI';
 
   box.innerHTML = `
     <div class="struk-ui-header">
       <h4>${profil.nama}</h4>
       <small style="color:#64748b;">${profil.alamat || ''}</small><br>
-      <small style="color:#64748b;">${trx.tanggal || '-'} • Metode: <b>${metode}</b></small>
-      ${trx.pelanggan ? `<br><small style="color:#334155;">Pelanggan: <b>${trx.pelanggan}</b></small>` : ''}
+      <small style="color:#64748b;">${refKode}</small>
+    </div>
+    <div class="struk-58-meta" style="margin-bottom:8px;">
+      <div>
+        <div>${tgl}</div>
+        <div>${jam}</div>
+        <div>${noStruk}</div>
+      </div>
+      <div class="struk-58-right">${trx.pelanggan || metode}</div>
     </div>
     <div>
       ${items.map((it, i) => {
@@ -985,7 +1237,7 @@ function renderPreviewStruk() {
           <div class="struk-item-row">
             <div>
               <b>${it.nama}</b><br>
-              <small style="color:#64748b;">${qty} x Rp ${formatRupiah(harga)} = <b>Rp ${formatRupiah(qty * harga)}</b></small>
+              <small style="color:#64748b;">${qty} x ${formatRupiah(harga)} = <b>Rp ${formatRupiah(qty * harga)}</b></small>
             </div>
             <div class="struk-edit-harga-grup">
               <input type="number" min="0" class="struk-input-harga" id="struk-harga-${i}" value="${harga}">
@@ -995,15 +1247,23 @@ function renderPreviewStruk() {
       }).join('') || '<p style="text-align:center; color:#888;">Tidak ada item.</p>'}
     </div>
     <div class="struk-ui-total">
-      <span>TOTAL</span>
-      <span style="color:#16a34a;">Rp ${formatRupiah(trx.totalHarga || 0)}</span>
+      <span>Total</span>
+      <span style="color:#16a34a;">Rp ${formatRupiah(total)}</span>
+    </div>
+    <div class="detail-riwayat-row">
+      <span>${labelBayar}</span>
+      <b>Rp ${formatRupiah(uangBayar)}</b>
+    </div>
+    <div class="detail-riwayat-row">
+      <span>Kembali</span>
+      <b>Rp ${formatRupiah(kembali)}</b>
     </div>
     ${metode === 'KREDIT' ? `
       <div class="struk-kredit-meta">
         <span>DP: <b>Rp ${formatRupiah(trx.dp || 0)}</b></span>
         <span style="color:#dc2626;">Sisa Utang: <b>Rp ${formatRupiah(trx.sisaUtang || 0)}</b></span>
       </div>` : ''}
-    <p style="text-align:center; margin:10px 0 0; font-size:0.8rem; color:#64748b;">${profil.footer || ''}</p>
+    ${profil.footer ? `<p style="text-align:center; margin:10px 0 0; font-size:0.8rem; color:#64748b;">${profil.footer}</p>` : ''}
   `;
 }
 
@@ -1058,6 +1318,26 @@ document.addEventListener('click', function(e) {
 
   if (e.target.closest('#floating-quick-cart') || e.target.closest('#btn-quick-cart-buka')) {
     return elById('modal-keranjang')?.classList.add('show');
+  }
+
+  if (e.target.closest('#btn-bersihkan-keranjang')) {
+    if (!keranjangBelanja.length) return;
+    if (!confirm('Bersihkan semua item di keranjang?')) return;
+    keranjangBelanja = [];
+    perbaruiTampilanKeranjang();
+    renderDaftarProduk();
+    return;
+  }
+
+  const btnCartRemove = e.target.closest('[data-cart-remove]');
+  if (btnCartRemove) {
+    const idx = parseInt(btnCartRemove.dataset.cartRemove, 10);
+    if (idx > -1) {
+      keranjangBelanja.splice(idx, 1);
+      perbaruiTampilanKeranjang();
+      renderDaftarProduk();
+    }
+    return;
   }
 
   const btnCartMin = e.target.closest('[data-cart-min]');
