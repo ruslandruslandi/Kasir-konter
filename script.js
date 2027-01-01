@@ -4,9 +4,9 @@
    PATOKAN BLOK:
    - [DB]        : Helper format angka & akses localStorage
    - [NAV]       : Navigasi halaman, menu sidebar, & History API back guard
-   - [KATALOG]   : Filter kategori, pencarian, list produk, & form produk
+   - [KATALOG]   : Filter kategori, pencarian, list produk, form produk, & produk kilat
    - [KERANJANG] : Direct counter, input qty, hapus item, subtotal, quick-cart, nav-cart-count, scanner, dadakan, checkout
-   - [KALKULATOR]: Hitung manual & tambah ke keranjang
+   - [KALKULATOR]: Hitung manual (+ modal opsional) & tambah ke keranjang
    - [DIGITAL]   : Pulsa, PLN, tarik/setor tunai, e-wallet
    - [UTANG]     : Render utang di dasbor & halaman utang
    - [LAPORAN]   : Filter tanggal global, dasbor, riwayat (ledger mockup), laporan katalog + CSV + laba bersih, laba rugi, stok
@@ -296,6 +296,85 @@ elById('btn-buat-barcode')?.addEventListener('click', () => {
   elById('input-barcode').value = 'SKU-' + Math.floor(1000000000 + Math.random() * 9000000000);
 });
 
+/* --- [PRODUK KILAT] --- */
+function bukaFormKilat(mode) {
+  modeTambahKilat = mode === 'sementara' ? 'sementara' : 'permanen';
+
+  elById('modal-pilihan-kilat')?.classList.remove('show');
+
+  const modalForm = elById('modal-form-kilat');
+  const form = elById('form-kilat-input');
+  if (!modalForm || !form) return;
+
+  form.reset();
+
+  const judul = elById('judul-modal-kilat');
+  if (judul) {
+    judul.innerText = modeTambahKilat === 'permanen'
+      ? 'Tambah Kilat (Simpan Katalog)'
+      : 'Tambah Kilat (Sementara ke Keranjang)';
+  }
+
+  const grupBeli = elById('grup-kilat-beli');
+  const grupStok = elById('grup-kilat-stok');
+  if (grupBeli) grupBeli.style.display = 'block';
+  if (grupStok) grupStok.style.display = modeTambahKilat === 'permanen' ? 'block' : 'none';
+
+  const inpBeli = elById('kilat-beli');
+  const inpStok = elById('kilat-stok');
+  if (inpBeli) inpBeli.value = '0';
+  if (inpStok) inpStok.value = '10';
+
+  modalForm.classList.add('show');
+  dorongStateHistori();
+}
+
+elById('form-kilat-input')?.addEventListener('submit', function(e) {
+  e.preventDefault();
+
+  const nama = (elById('kilat-nama')?.value || '').trim();
+  const beli = Math.max(0, parseInt(elById('kilat-beli')?.value, 10) || 0);
+  const jual = Math.max(0, parseInt(elById('kilat-jual')?.value, 10) || 0);
+  const stok = Math.max(1, parseInt(elById('kilat-stok')?.value, 10) || 10);
+
+  if (!nama || jual <= 0) {
+    return alert('❌ Lengkapi nama produk dan harga jual.');
+  }
+
+  if (modeTambahKilat === 'permanen') {
+    const skuFinal = 'SKU-' + Math.floor(1000000000 + Math.random() * 9000000000);
+    daftarProduk.unshift({
+      nama,
+      kategori: 'Umum',
+      beli,
+      jual,
+      stok,
+      kode: skuFinal
+    });
+    simpanProdukDb();
+    renderDaftarProduk();
+
+    keranjangBelanja.push({
+      nama,
+      kode: skuFinal,
+      harga: jual,
+      beli,
+      qty: 1
+    });
+  } else {
+    keranjangBelanja.push({
+      nama,
+      kode: 'TMP-' + Date.now(),
+      harga: jual,
+      beli,
+      qty: 1
+    });
+  }
+
+  perbaruiTampilanKeranjang();
+  elById('modal-form-kilat')?.classList.remove('show');
+});
+
 /* --- [KERANJANG] --- */
 function tambahKeKeranjangByIndeks(idx) {
   const p = daftarProduk[idx];
@@ -581,10 +660,13 @@ window.tekanKalkulator = function(btn) {
 elById('btn-tambah-manual-keranjang')?.addEventListener('click', () => {
   const nama = elById('input-nama-manual').value.trim();
   const harga = parseFloat(angkaSekarang);
+  const modal = Math.max(0, parseInt(elById('input-modal-manual')?.value, 10) || 0);
   if (!nama || isNaN(harga) || harga <= 0) return alert('Isi nama dan harga manual!');
-  keranjangBelanja.push({ nama, kode: 'MANUAL-' + Date.now(), harga, beli: 0, qty: 1 });
+
+  keranjangBelanja.push({ nama, kode: 'MANUAL-' + Date.now(), harga, beli: modal, qty: 1 });
   perbaruiTampilanKeranjang();
   elById('input-nama-manual').value = '';
+  if (elById('input-modal-manual')) elById('input-modal-manual').value = '';
   tekanKalkulator('AC');
 });
 
@@ -612,28 +694,52 @@ function deteksiOperator(no) {
 function sinkronDigital() {
   const j = selJenis?.value || 'PULSA';
   const isTunai = j === 'TARIK_TUNAI' || j === 'SETOR_TUNAI';
-  elById('label-digital-tujuan').innerText = j === 'PLN' ? 'ID Pelanggan / Meter PLN' : isTunai ? 'No. Rekening / HP / Nasabah' : 'Nomor HP Tujuan';
+  const tujuan = (inpTujuan?.value || '').trim();
+
+  elById('label-digital-tujuan').innerText = j === 'PLN'
+    ? 'ID Pelanggan / Meter PLN (Opsional)'
+    : isTunai
+      ? 'No. Rekening / HP / Nasabah (Opsional)'
+      : 'Nomor HP Tujuan (Opsional)';
+
   elById('label-digital-bayar').innerText = isTunai ? 'Biaya Admin Diterima (Rp)' : 'Harga Jual (Rp)';
-  elById('hint-digital-operator').innerText = j === 'PLN' ? 'Masukkan 11–12 digit ID PLN.' : isTunai ? 'Omset laporan fokus ke biaya admin.' : deteksiOperator(inpTujuan?.value);
+
+  if (j === 'PLN') {
+    elById('hint-digital-operator').innerText = 'Opsional — masukkan 11–12 digit ID PLN jika perlu.';
+  } else if (isTunai) {
+    elById('hint-digital-operator').innerText = 'Opsional — omset laporan fokus ke biaya admin.';
+  } else {
+    elById('hint-digital-operator').innerText = tujuan
+      ? deteksiOperator(tujuan)
+      : 'Deteksi otomatis aktif jika nomor HP diisi.';
+  }
+
   const bayar = parseInt(inpBayar?.value, 10) || 0;
   const modal = parseInt(inpModal?.value, 10) || 0;
   elById('digital-estimasi-untung').innerText = 'Rp ' + formatRupiah(isTunai ? bayar : bayar - modal);
 }
 
-selJenis?.addEventListener('change', sinkronDigital);
-inpTujuan?.addEventListener('input', sinkronDigital);
-[inpNominal, inpModal, inpBayar].forEach(el => el?.addEventListener('input', sinkronDigital));
-
 elById('form-digital')?.addEventListener('submit', e => {
   e.preventDefault();
   const j = selJenis.value;
-  const tujuan = inpTujuan.value.trim();
+  const tujuan = (inpTujuan.value || '').trim();
+  const nominal = (inpNominal?.value || '').trim();
   const bayar = parseInt(inpBayar.value, 10) || 0;
   const modal = parseInt(inpModal.value, 10) || 0;
   const status = selStatus.value || 'Sukses';
-  const catatan = inpCatatan.value.trim();
+  const catatan = (inpCatatan.value || '').trim();
   const isTunai = j === 'TARIK_TUNAI' || j === 'SETOR_TUNAI';
-  const mapLabel = { PULSA: 'Pulsa/Data', PLN: 'Token PLN', TARIK_TUNAI: 'Tarik Tunai', SETOR_TUNAI: 'Setor Tunai', EWALET: 'Top Up E-Wallet' };
+  const mapLabel = {
+    PULSA: 'Pulsa/Data',
+    PLN: 'Token PLN',
+    TARIK_TUNAI: 'Tarik Tunai',
+    SETOR_TUNAI: 'Setor Tunai',
+    EWALET: 'Top Up E-Wallet'
+  };
+
+  const bagianTarget = tujuan || nominal || 'Tanpa Tujuan';
+  const infoNominal = tujuan && nominal ? ` (${nominal})` : '';
+  const infoCatatan = catatan ? ` [${catatan}]` : '';
 
   const trx = {
     tanggal: waktuSekarangLabel(),
@@ -642,7 +748,13 @@ elById('form-digital')?.addEventListener('submit', e => {
     refKode: String(Date.now()),
     metodeBayar: 'DIGITAL',
     status,
-    items: [{ nama: `${mapLabel[j]} - ${tujuan}${catatan ? ' (' + catatan + ')' : ''} [${status}]`, kode: 'DIG-' + Date.now(), harga: bayar, beli: isTunai ? 0 : modal, qty: 1 }],
+    items: [{
+      nama: `${mapLabel[j]} - ${bagianTarget}${infoNominal}${infoCatatan} [${status}]`,
+      kode: 'DIG-' + Date.now(),
+      harga: bayar,
+      beli: isTunai ? 0 : modal,
+      qty: 1
+    }],
     totalItem: status === 'Gagal' ? 0 : 1,
     totalHarga: status === 'Gagal' ? 0 : bayar,
     totalModal: status === 'Gagal' ? 0 : (isTunai ? 0 : modal)
@@ -661,6 +773,7 @@ elById('form-digital')?.addEventListener('submit', e => {
   elById('modal-sukses')?.classList.add('show');
   dorongStateHistori();
 });
+
 
 /* --- [UTANG] --- */
 function renderDaftarUtang() {
@@ -1344,6 +1457,7 @@ function prosesBagikanStrukShare(trx) {
 function hitungUlangTotalTransaksi(trx) {
   const items = Array.isArray(trx.items) ? trx.items : [];
   trx.totalHarga = items.reduce((s, x) => s + ((x.harga || 0) * (x.qty || 1)), 0);
+  trx.totalModal = items.reduce((s, x) => s + ((x.beli || 0) * (x.qty || 1)), 0);
   trx.totalItem = items.reduce((s, x) => s + (x.qty || 1), 0);
   if (trx.metodeBayar === 'KREDIT') {
     const dp = Math.max(0, trx.dp || 0);
@@ -1446,8 +1560,12 @@ document.addEventListener('click', function(e) {
   }
   if (e.target.closest('#btn-buka-scanner-kasir')) {
     e.preventDefault();
-    bukaScannerKasir();
-    dorongStateHistori();
+    if (typeof bukaScannerKasir === 'function') {
+      bukaScannerKasir();
+      dorongStateHistori();
+    } else {
+      alert('Scanner kamera belum aktif di halaman ini.');
+    }
     return;
   }
   if (e.target.closest('#btn-buka-pilihan-kilat')) {
@@ -1679,7 +1797,6 @@ document.addEventListener('click', function(e) {
   }
 });
 
-// SATU-SATUNYA listener input untuk [data-cart-price] (tanpa render ulang DOM)
 document.addEventListener('input', function(e) {
   const inpPrice = e.target.closest('[data-cart-price]');
   if (!inpPrice) return;
@@ -1699,7 +1816,6 @@ document.addEventListener('input', function(e) {
   updateRingkasanKeranjangSaja();
 });
 
-// Rapikan nilai input harga saat selesai mengetik (blur)
 document.addEventListener('blur', function(e) {
   const inpPrice = e.target.closest('[data-cart-price]');
   if (!inpPrice) return;

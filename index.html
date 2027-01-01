@@ -16,7 +16,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Aplikasi Kasir Pintar - MINI STORE</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <!-- [SIDEBAR] -->
@@ -100,10 +100,12 @@
             <div class="label-total">Hitung Manual (Rp)</div>
             <div class="angka-total">0</div>
           </div>
-          <div class="manual-input-row">
-            <input type="text" id="input-nama-manual" placeholder="Nama barang / jasa manual...">
-            <button type="button" id="btn-tambah-manual-keranjang"><i class="fa-solid fa-cart-plus"></i> Tambah</button>
-          </div>
+ <div class="manual-input-row" style="flex-wrap:wrap; gap:8px;">
+  <input type="text" id="input-nama-manual" placeholder="Nama barang / jasa manual..." style="flex:1 1 100%;">
+  <input type="number" id="input-modal-manual" placeholder="Modal (opsional, Rp)" min="0" style="flex:1;">
+  <button type="button" id="btn-tambah-manual-keranjang"><i class="fa-solid fa-cart-plus"></i> Tambah</button>
+ </div>
+
           <div class="kalkulator-grid">
             <button type="button" class="calc-btn fn" onclick="tekanKalkulator('AC')">AC</button>
             <button type="button" class="calc-btn fn" onclick="tekanKalkulator('BACK')"><i class="fa-solid fa-delete-left"></i></button>
@@ -145,10 +147,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label id="label-digital-tujuan" for="digital-tujuan">Nomor HP Tujuan</label>
-            <input type="text" id="digital-tujuan" required placeholder="08xxxxxxxxxx">
-            <small id="hint-digital-operator" class="hint-text">Deteksi otomatis aktif untuk nomor HP.</small>
+            <label id="label-digital-tujuan" for="digital-tujuan">Nomor HP Tujuan (Opsional)</label>
+            <input type="text" id="digital-tujuan" placeholder="08xxxxxxxxxx (boleh kosong)">
+            <small id="hint-digital-operator" class="hint-text">Deteksi otomatis aktif jika nomor diisi.</small>
           </div>
+
           <div class="form-row-2">
             <div class="form-group">
               <label for="digital-nominal">Nominal / Keterangan</label>
@@ -687,6 +690,6 @@
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-  <script src="script.js"></script>
+  <script src="script.js?v=8"></script>
 </body>
 </html>
