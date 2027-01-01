@@ -1,5 +1,5 @@
 /* ============================================================================
-   MINI STORE POS (DSE CIDAUN) — SCRIPT.JS LENGKAP & TERVERIFIKASI
+   MINI STORE POS (CSOSDP) — SCRIPT.JS LENGKAP & TERVERIFIKASI
 
    PATOKAN BLOK:
    - [DB]        : Helper format angka & akses localStorage
@@ -7,9 +7,9 @@
    - [KATALOG]   : Filter kategori, pencarian, list produk, form produk, & produk kilat
    - [KERANJANG] : Direct counter, input qty, hapus item, subtotal, quick-cart, nav-cart-count, scanner, dadakan, checkout
    - [KALKULATOR]: Hitung manual (+ modal opsional) & tambah ke keranjang
-   - [DIGITAL]   : Pulsa, PLN, tarik/setor tunai, e-wallet
+   - [DIGITAL]   : Pulsa, PLN, tarik/setor tunai, e-wallet (+ tujuan opsional & estimasi untung akurat)
    - [UTANG]     : Render utang di dasbor & halaman utang
-   - [LAPORAN]   : Filter tanggal global, dasbor, riwayat (ledger mockup), laporan katalog + CSV + laba bersih, laba rugi, stok
+   - [LAPORAN]   : Filter tanggal global, dasbor, riwayat (list ringkas + warna laba), laporan katalog + CSV + laba bersih, laba rugi, stok
    - [STRUK]     : Struk 58mm, cetak, preview sukses, share WA (JPG + Teks), edit harga, & event delegation
    - [BACKUP]    : Profil toko, backup/restore JSON, reset, & boot
 ============================================================================ */
@@ -30,6 +30,12 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function bacaAngka(el) {
+  const raw = String(el?.value ?? '').replace(/[^\d-]/g, '');
+  const n = parseInt(raw, 10);
+  return Number.isNaN(n) ? 0 : n;
 }
 
 let daftarProduk = JSON.parse(localStorage.getItem('dataProduk')) || [];
@@ -674,14 +680,14 @@ elById('btn-tambah-manual-keranjang')?.addEventListener('click', () => {
 const selJenis = elById('digital-jenis');
 const inpTujuan = elById('digital-tujuan');
 const inpNominal = elById('digital-nominal');
-const inpModal = elById('digital-modal');
-const inpBayar = elById('digital-bayar');
 const selStatus = elById('digital-status');
+const inpModal = elById('digital-modal') || elById('digital-harga-modal');
+const inpBayar = elById('digital-bayar') || elById('digital-harga-jual');
 const inpCatatan = elById('digital-catatan');
 
 function deteksiOperator(no) {
   const b = String(no || '').replace(/\D/g, '');
-  if (!b) return 'Deteksi otomatis aktif untuk nomor HP.';
+  if (!b) return 'Deteksi otomatis aktif jika nomor HP diisi.';
   if (/^(0814|0815|0816|0855|0856|0857|0858)/.test(b)) return 'Operator: Indosat / IM3';
   if (/^(0811|0812|0813|0821|0822|0823|0851|0852|0853)/.test(b)) return 'Operator: Telkomsel / by.U';
   if (/^(0817|0818|0819|0859|0877|0878)/.test(b)) return 'Operator: XL';
@@ -696,39 +702,60 @@ function sinkronDigital() {
   const isTunai = j === 'TARIK_TUNAI' || j === 'SETOR_TUNAI';
   const tujuan = (inpTujuan?.value || '').trim();
 
-  elById('label-digital-tujuan').innerText = j === 'PLN'
-    ? 'ID Pelanggan / Meter PLN (Opsional)'
-    : isTunai
-      ? 'No. Rekening / HP / Nasabah (Opsional)'
-      : 'Nomor HP Tujuan (Opsional)';
+  const elLabelTujuan = elById('label-digital-tujuan');
+  const elLabelBayar = elById('label-digital-bayar');
+  const elHint = elById('hint-digital-operator');
+  const elEstimasi = elById('digital-estimasi-untung');
 
-  elById('label-digital-bayar').innerText = isTunai ? 'Biaya Admin Diterima (Rp)' : 'Harga Jual (Rp)';
-
-  if (j === 'PLN') {
-    elById('hint-digital-operator').innerText = 'Opsional — masukkan 11–12 digit ID PLN jika perlu.';
-  } else if (isTunai) {
-    elById('hint-digital-operator').innerText = 'Opsional — omset laporan fokus ke biaya admin.';
-  } else {
-    elById('hint-digital-operator').innerText = tujuan
-      ? deteksiOperator(tujuan)
-      : 'Deteksi otomatis aktif jika nomor HP diisi.';
+  if (elLabelTujuan) {
+    elLabelTujuan.innerText = j === 'PLN'
+      ? 'ID Pelanggan / Meter PLN (Opsional)'
+      : isTunai
+        ? 'No. Rekening / HP / Nasabah (Opsional)'
+        : 'Nomor HP Tujuan (Opsional)';
   }
 
-  const bayar = parseInt(inpBayar?.value, 10) || 0;
-  const modal = parseInt(inpModal?.value, 10) || 0;
-  elById('digital-estimasi-untung').innerText = 'Rp ' + formatRupiah(isTunai ? bayar : bayar - modal);
+  if (elLabelBayar) {
+    elLabelBayar.innerText = isTunai ? 'Total Diterima / Harga Jual (Rp)' : 'Harga Jual (Rp)';
+  }
+
+  if (elHint) {
+    if (j === 'PLN') {
+      elHint.innerText = 'Opsional — masukkan 11–12 digit ID PLN jika perlu.';
+    } else if (isTunai) {
+      elHint.innerText = 'Opsional — isi Harga Modal & Harga Jual agar selisih admin terhitung.';
+    } else {
+      elHint.innerText = tujuan
+        ? deteksiOperator(tujuan)
+        : 'Deteksi otomatis aktif jika nomor HP diisi.';
+    }
+  }
+
+  const bayar = bacaAngka(inpBayar);
+  const modal = bacaAngka(inpModal);
+  const estimasi = bayar - modal;
+
+  if (elEstimasi) {
+    elEstimasi.innerText = (estimasi < 0 ? '-Rp ' : 'Rp ') + formatRupiah(Math.abs(estimasi));
+  }
 }
+
+['input', 'change'].forEach(evt => {
+  inpModal?.addEventListener(evt, sinkronDigital);
+  inpBayar?.addEventListener(evt, sinkronDigital);
+  inpTujuan?.addEventListener(evt, sinkronDigital);
+  selJenis?.addEventListener(evt, sinkronDigital);
+});
 
 elById('form-digital')?.addEventListener('submit', e => {
   e.preventDefault();
-  const j = selJenis.value;
-  const tujuan = (inpTujuan.value || '').trim();
+  const j = selJenis?.value || 'PULSA';
+  const tujuan = (inpTujuan?.value || '').trim();
   const nominal = (inpNominal?.value || '').trim();
-  const bayar = parseInt(inpBayar.value, 10) || 0;
-  const modal = parseInt(inpModal.value, 10) || 0;
-  const status = selStatus.value || 'Sukses';
-  const catatan = (inpCatatan.value || '').trim();
-  const isTunai = j === 'TARIK_TUNAI' || j === 'SETOR_TUNAI';
+  const bayar = bacaAngka(inpBayar);
+  const modal = bacaAngka(inpModal);
+  const status = selStatus?.value || 'Sukses';
+  const catatan = (inpCatatan?.value || '').trim();
   const mapLabel = {
     PULSA: 'Pulsa/Data',
     PLN: 'Token PLN',
@@ -740,6 +767,7 @@ elById('form-digital')?.addEventListener('submit', e => {
   const bagianTarget = tujuan || nominal || 'Tanpa Tujuan';
   const infoNominal = tujuan && nominal ? ` (${nominal})` : '';
   const infoCatatan = catatan ? ` [${catatan}]` : '';
+  const isGagal = status === 'Gagal';
 
   const trx = {
     tanggal: waktuSekarangLabel(),
@@ -749,16 +777,17 @@ elById('form-digital')?.addEventListener('submit', e => {
     metodeBayar: 'DIGITAL',
     status,
     items: [{
-      nama: `${mapLabel[j]} - ${bagianTarget}${infoNominal}${infoCatatan} [${status}]`,
+      nama: `${mapLabel[j] || 'Digital'} - ${bagianTarget}${infoNominal}${infoCatatan} [${status}]`,
       kode: 'DIG-' + Date.now(),
       harga: bayar,
-      beli: isTunai ? 0 : modal,
+      beli: modal,
       qty: 1
     }],
-    totalItem: status === 'Gagal' ? 0 : 1,
-    totalHarga: status === 'Gagal' ? 0 : bayar,
-    totalModal: status === 'Gagal' ? 0 : (isTunai ? 0 : modal)
+    totalItem: isGagal ? 0 : 1,
+    totalHarga: isGagal ? 0 : bayar,
+    totalModal: isGagal ? 0 : modal
   };
+
   const rList = ambilRiwayat();
   rList.unshift(trx);
   simpanRiwayat(rList);
@@ -766,14 +795,13 @@ elById('form-digital')?.addEventListener('submit', e => {
   transaksiTerakhir = trx;
   renderDasbor();
   elById('form-digital').reset();
-  inpModal.value = '0';
+  if (inpModal) inpModal.value = '0';
   sinkronDigital();
   elById('teks-sukses-total').innerText = `Status: ${status} | Total: Rp ${formatRupiah(trx.totalHarga)}`;
   renderPreviewStrukSukses(transaksiTerakhir);
   elById('modal-sukses')?.classList.add('show');
   dorongStateHistori();
 });
-
 
 /* --- [UTANG] --- */
 function renderDaftarUtang() {
