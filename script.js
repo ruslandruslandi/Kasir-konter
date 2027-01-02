@@ -1,5 +1,5 @@
 /* ============================================================================
-   MINI STORE POS (CSOSDP) — SCRIPT.JS LENGKAP
+   MINI STORE POS (CSOSDP) — SCRIPT.JS LENGKAP (TERBARU)
    [BLOK: DB]        -> Helper format angka & localStorage
    [BLOK: NAV]       -> Navigasi, sidebar, & History back guard
    [BLOK: KATALOG]   -> Filter, pencarian, produk, & produk kilat
@@ -8,7 +8,7 @@
    [BLOK: DIGITAL]   -> Pulsa, PLN, tarik/setor tunai, e-wallet
    [BLOK: UTANG]     -> Utang & pelunasan
    [BLOK: LAPORAN]   -> Filter tanggal global, dasbor, riwayat, CSV, laba rugi
-   [BLOK: STRUK]     -> Preview (dengan harga satuan), JPG+WA, print 58mm
+   [BLOK: STRUK]     -> Preview (harga satuan), JPG + teks WA, print 58mm
    [BLOK: BACKUP]    -> Profil toko, backup/restore JSON, & boot
 ============================================================================ */
 
@@ -972,7 +972,9 @@ function ambilMetaPembayaranStruk(trx) {
   const metode = trx.metodeBayar || 'TUNAI';
   const labelBayar = metode === 'TUNAI' ? 'Bayar (Cash)' : `Bayar (${metode})`;
   const total = trx.totalHarga || 0;
-  const uangBayar = metode === 'KREDIT' ? (trx.dp || 0) : (trx.uangDiterima !== undefined ? trx.uangDiterima : total);
+  const uangBayar = metode === 'KREDIT'
+    ? (trx.dp || 0)
+    : (trx.uangDiterima !== undefined ? trx.uangDiterima : total);
   const kembali = metode === 'KREDIT' ? 0 : Math.max(0, uangBayar - total);
   return { noStruk, refKode, metode, labelBayar, total, uangBayar, kembali };
 }
@@ -991,6 +993,136 @@ function formatTeksStrukWA(trx) {
   t += `--------------------------------\nTotal: *Rp ${formatRupiah(total)}*\n${labelBayar}: Rp ${formatRupiah(uangBayar)}\nKembali: Rp ${formatRupiah(kembali)}`;
   if (profil.footer) t += `\n${profil.footer}`;
   return t;
+}
+
+function bungkusTeksCanvas(ctx, teks, maxWidth) {
+  const kata = String(teks || '').split(/\s+/);
+  const baris = [];
+  let current = '';
+  kata.forEach(w => {
+    const test = current ? `${current} ${w}` : w;
+    if (ctx.measureText(test).width <= maxWidth) current = test;
+    else {
+      if (current) baris.push(current);
+      current = w;
+    }
+  });
+  if (current) baris.push(current);
+  return baris.length ? baris : [''];
+}
+
+function buatFileStrukJpg(trx) {
+  return new Promise((resolve, reject) => {
+    const profil = JSON.parse(localStorage.getItem('profilToko')) || { nama: 'MINI STORE', alamat: '', footer: '' };
+    const { tgl, jam } = formatTanggalJamStruk(trx);
+    const { noStruk, labelBayar, total, uangBayar, kembali } = ambilMetaPembayaranStruk(trx);
+    const items = trx.items || [];
+
+    const width = 576;
+    const padX = 28;
+    const innerW = width - padX * 2;
+    const estHeight = 360 + items.length * 88 + (profil.footer ? 48 : 0);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = estHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return reject(new Error('Canvas tidak tersedia'));
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, estHeight);
+    ctx.fillStyle = '#0f172a';
+
+    let y = 38;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 28px system-ui, sans-serif';
+    ctx.fillText(String(profil.nama || 'MINI STORE'), width / 2, y);
+    y += 28;
+
+    ctx.font = '18px system-ui, sans-serif';
+    ctx.fillStyle = '#475569';
+    if (profil.alamat) {
+      ctx.fillText(String(profil.alamat), width / 2, y);
+      y += 24;
+    }
+    ctx.fillText(`No: ${noStruk} • ${tgl} ${jam.slice(0, 5)}`, width / 2, y);
+    y += 26;
+
+    const garisPutus = () => {
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(width - padX, y);
+      ctx.stroke();
+      ctx.restore();
+      y += 24;
+    };
+
+    garisPutus();
+
+    items.forEach(i => {
+      const qty = i.qty || 1;
+      const harga = i.harga || 0;
+      const sub = qty * harga;
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 21px system-ui, sans-serif';
+      bungkusTeksCanvas(ctx, i.nama, innerW).forEach(line => {
+        ctx.fillText(line, padX, y);
+        y += 26;
+      });
+
+      ctx.font = '20px system-ui, sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText(`${qty} x Rp ${formatRupiah(harga)}`, padX, y);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 20px system-ui, sans-serif';
+      ctx.fillText(`Rp ${formatRupiah(sub)}`, width - padX, y);
+      y += 32;
+    });
+
+    garisPutus();
+
+    const barisKiriKanan = (kiri, kanan, bold = false) => {
+      ctx.font = `${bold ? 'bold ' : ''}22px system-ui, sans-serif`;
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'left';
+      ctx.fillText(kiri, padX, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(kanan, width - padX, y);
+      y += 32;
+    };
+
+    barisKiriKanan('Total', `Rp ${formatRupiah(total)}`, true);
+    barisKiriKanan(labelBayar, `Rp ${formatRupiah(uangBayar)}`, false);
+    barisKiriKanan('Kembali', `Rp ${formatRupiah(kembali)}`, true);
+
+    if (profil.footer) {
+      y += 8;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#475569';
+      ctx.font = '18px system-ui, sans-serif';
+      ctx.fillText(String(profil.footer), width / 2, y);
+      y += 26;
+    }
+
+    const finalCanvas = document.createElement('canvas');
+    finalCanvas.width = width;
+    finalCanvas.height = Math.max(200, y + 18);
+    finalCanvas.getContext('2d').drawImage(canvas, 0, 0);
+
+    finalCanvas.toBlob(blob => {
+      if (!blob) return reject(new Error('Gagal membuat JPG'));
+      const namaFile = `struk-${String(noStruk).replace(/[^a-zA-Z0-9_-]/g, '') || 'pos'}.jpg`;
+      resolve(new File([blob], namaFile, { type: 'image/jpeg' }));
+    }, 'image/jpeg', 0.92);
+  });
 }
 
 function renderPreviewStrukSukses(trx) {
@@ -1026,8 +1158,28 @@ function renderPreviewStrukSukses(trx) {
 async function bagikanStrukWAJpgDanTeks(trx) {
   if (!trx) return;
   const teks = formatTeksStrukWA(trx);
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Struk Transaksi', text: teks }); return; } catch (_) {}
+  let fileJpg = null;
+  try { fileJpg = await buatFileStrukJpg(trx); } catch (_) {}
+
+  if (fileJpg && navigator.share) {
+    const dataShare = { title: 'Struk Transaksi', text: teks, files: [fileJpg] };
+    if (!navigator.canShare || navigator.canShare({ files: [fileJpg] })) {
+      try {
+        await navigator.share(dataShare);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+  }
+
+  if (fileJpg) {
+    const url = URL.createObjectURL(fileJpg);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileJpg.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
   window.open('https://wa.me/?text=' + encodeURIComponent(teks), '_blank');
 }
