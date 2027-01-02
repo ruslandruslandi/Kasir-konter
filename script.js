@@ -316,9 +316,107 @@ function renderRiwayatTransaksi() {
   wr.innerHTML = hasil.length ? `<div class="riwayat-kp-list">${hasil.map(({ t, idxAsli }) => { const w = formatKolomWaktuKP(t), pendapatan = t.status === 'Gagal' ? 0 : (t.totalHarga || 0), keuntungan = t.status === 'Gagal' ? 0 : ((t.totalHarga || 0) - (t.totalModal || 0)); return `<div class="item-riwayat-card kp-row" data-index="${idxAsli}"><div><span class="kp-jam">${w.jam}</span><div class="kp-tgl-wrap"><span class="kp-tgl-hari">${w.hari}</span><span class="kp-tgl-meta"><b>${w.bulan}</b><span>${w.tahun}</span></span></div></div><div><div class="kp-label">Pendapatan</div><div class="kp-nominal">Rp ${formatRupiah(pendapatan)}</div><div class="kp-label">Keuntungan</div><div class="kp-nominal laba ${keuntungan < 0 ? 'negatif' : ''}">${keuntungan < 0 ? '-Rp ' : 'Rp '}${formatRupiah(Math.abs(keuntungan))}</div></div><div class="kp-aksi-col"><button type="button" class="kp-btn-hapus" data-hapus-riwayat="${idxAsli}"><i class="fa-regular fa-trash-can"></i></button><i class="fa-solid fa-arrow-right"></i></div></div>`; }).join('')}</div>` : '<p style="text-align:center; color:#888;">Tidak ada transaksi.</p>';
 }
 elById('btn-hapus-riwayat')?.addEventListener('click', () => { if (!confirm('Hapus seluruh riwayat?')) return; localStorage.removeItem('dataRiwayat'); renderRiwayatTransaksi(); renderDasbor(); });
-function hitungDataLaporanKatalog() { const rList = ambilRiwayat().filter(t => cocokFilterWaktu(t, waktuFilterAktif)), mapJual = {}; let totalTrx = 0; rList.forEach(t => { if (t.status === 'Gagal') return; totalTrx += 1; (t.items || []).forEach(i => { const key = i.kode || i.nama; if (!mapJual[key]) mapJual[key] = { qty: 0, omset: 0, modal: 0 }; const qty = parseInt(i.qty, 10) || 0; mapJual[key].qty += qty; mapJual[key].omset += qty * (parseInt(i.harga, 10) || 0); mapJual[key].modal += qty * (parseInt(i.beli, 10) || 0); }); }); const rows = daftarProduk.map(p => { const stat = mapJual[p.kode] || mapJual[p.nama] || { qty: 0, omset: 0, modal: 0 }, stokAkhir = parseInt(p.stok, 10) || 0; return { nama: p.nama, kode: p.kode, stokAwal: stokAkhir + stat.qty, stokAkhir, terjual: stat.qty, totalPenjualan: stat.omset, labaBersih: stat.omset - stat.modal }; }); return { totalTrx, rows }; }
-function renderLaporanPenjualan() { pastikanElemenFilterTanggal('laporan-section-filter'); const { totalTrx, rows } = hitungDataLaporanKatalog(), sum = key => rows.reduce((s, r) => s + r[key], 0); if (elById('rep-total-trx')) elById('rep-total-trx').innerText = totalTrx; if (elById('rep-total-qty')) elById('rep-total-qty').innerText = sum('terjual') + ' Pcs'; if (elById('rep-total-omset')) elById('rep-total-omset').innerText = 'Rp ' + formatRupiah(sum('totalPenjualan')); if (elById('rep-total-laba')) elById('rep-total-laba').innerText = 'Rp ' + formatRupiah(sum('labaBersih')); const wadah = elById('ringkasan-produk-terjual'); if (!wadah) return; if (!rows.length) { wadah.innerHTML = '<p style="text-align:center; color:#888; padding:16px;">Belum ada produk.</p>'; return; } wadah.innerHTML = `<table class="tabel-laporan"><thead><tr><th>Produk</th><th class="num">Awal</th><th class="num">Akhir</th><th class="num">Jual</th><th class="num">Omset</th><th class="num">Laba</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${escapeHtml(r.nama)}</b></td><td class="num">${r.stokAwal}</td><td class="num">${r.stokAkhir}</td><td class="num">${r.terjual}</td><td class="num">Rp ${formatRupiah(r.totalPenjualan)}</td><td class="num teks-laba">Rp ${formatRupiah(r.labaBersih)}</td></tr>`).join('')}</tbody></table>`; }
-elById('btn-export-csv-laporan')?.addEventListener('click', () => { const { rows } = hitungDataLaporanKatalog(); if (!rows.length) return alert('Belum ada data.'); const csv = ['Nama Produk,SKU,Stok Awal,Stok Akhir,Terjual,Omset,Laba Bersih', ...rows.map(r => `"${r.nama}","${r.kode}",${r.stokAwal},${r.stokAkhir},${r.terjual},${r.totalPenjualan},${r.labaBersih}`)].join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = `laporan-katalog-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); });
+
+/* --- [BLOK: LAPORAN-KATALOG-HARGA] --- */
+function hitungDataLaporanKatalog() {
+  const rList = ambilRiwayat().filter(t => cocokFilterWaktu(t, waktuFilterAktif));
+  const mapJual = {};
+  let totalTrx = 0;
+
+  rList.forEach(t => {
+    if (t.status === 'Gagal') return;
+    totalTrx += 1;
+    (t.items || []).forEach(i => {
+      const key = i.kode || i.nama;
+      if (!mapJual[key]) mapJual[key] = { qty: 0, omset: 0, modal: 0 };
+      const qty = parseInt(i.qty, 10) || 0;
+      mapJual[key].qty += qty;
+      mapJual[key].omset += qty * (parseInt(i.harga, 10) || 0);
+      mapJual[key].modal += qty * (parseInt(i.beli, 10) || 0);
+    });
+  });
+
+  const rows = daftarProduk.map(p => {
+    const stat = mapJual[p.kode] || mapJual[p.nama] || { qty: 0, omset: 0, modal: 0 };
+    const stokAkhir = parseInt(p.stok, 10) || 0;
+    const hargaSatuan = parseInt(p.jual, 10) || 0;
+    return {
+      nama: p.nama,
+      kode: p.kode,
+      stokAwal: stokAkhir + stat.qty,
+      stokAkhir,
+      terjual: stat.qty,
+      harga: hargaSatuan,
+      totalPenjualan: stat.omset,
+      labaBersih: stat.omset - stat.modal
+    };
+  });
+
+  return { totalTrx, rows };
+}
+
+function renderLaporanPenjualan() {
+  pastikanElemenFilterTanggal('laporan-section-filter');
+  const { totalTrx, rows } = hitungDataLaporanKatalog();
+  const sum = key => rows.reduce((s, r) => s + r[key], 0);
+
+  if (elById('rep-total-trx')) elById('rep-total-trx').innerText = totalTrx;
+  if (elById('rep-total-qty')) elById('rep-total-qty').innerText = sum('terjual') + ' Pcs';
+  if (elById('rep-total-omset')) elById('rep-total-omset').innerText = 'Rp ' + formatRupiah(sum('totalPenjualan'));
+  if (elById('rep-total-laba')) elById('rep-total-laba').innerText = 'Rp ' + formatRupiah(sum('labaBersih'));
+
+  const wadah = elById('ringkasan-produk-terjual');
+  if (!wadah) return;
+  if (!rows.length) {
+    wadah.innerHTML = '<p style="text-align:center; color:#888; padding:16px;">Belum ada produk.</p>';
+    return;
+  }
+
+  wadah.innerHTML = `
+    <div class="tabel-laporan-wrap">
+      <table class="tabel-laporan">
+        <thead>
+          <tr>
+            <th>Produk</th>
+            <th class="num">Awal</th>
+            <th class="num">Akhir</th>
+            <th class="num">Jual</th>
+            <th class="num">Harga</th>
+            <th class="num">Omset</th>
+            <th class="num">Laba</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr>
+              <td><b>${escapeHtml(r.nama)}</b></td>
+              <td class="num">${r.stokAwal}</td>
+              <td class="num">${r.stokAkhir}</td>
+              <td class="num">${r.terjual}</td>
+              <td class="num">Rp ${formatRupiah(r.harga)}</td>
+              <td class="num">Rp ${formatRupiah(r.totalPenjualan)}</td>
+              <td class="num teks-laba">Rp ${formatRupiah(r.labaBersih)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+elById('btn-export-csv-laporan')?.addEventListener('click', () => {
+  const { rows } = hitungDataLaporanKatalog();
+  if (!rows.length) return alert('Belum ada data.');
+  const csv = [
+    'Produk,SKU,Awal,Akhir,Terjual,Harga,Omset,Laba',
+    ...rows.map(r => `"${r.nama}","${r.kode}",${r.stokAwal},${r.stokAkhir},${r.terjual},${r.harga},${r.totalPenjualan},${r.labaBersih}`)
+  ].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = `laporan-katalog-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+});
+
 function hitungLaporanLabaRugi() { pastikanElemenFilterTanggal('lr-section-filter'); const rList = ambilRiwayat().filter(t => cocokFilterWaktu(t, waktuFilterAktif)); let omset = 0, modal = 0; rList.forEach(t => { if (t.status !== 'Gagal') { omset += t.totalHarga || 0; modal += t.totalModal || 0; } }); if (elById('lr-omset')) elById('lr-omset').innerText = 'Rp ' + formatRupiah(omset); if (elById('lr-modal')) elById('lr-modal').innerText = 'Rp ' + formatRupiah(modal); if (elById('lr-laba')) elById('lr-laba').innerText = 'Rp ' + formatRupiah(omset - modal); }
 function renderManajemenStok() { const wr = elById('daftar-stok-container'); if (!wr) return; wr.innerHTML = daftarProduk.map((p, i) => `<div class="item-stok-card"><div><b>${escapeHtml(p.nama)}</b><br><small>Stok: <b>${p.stok}</b></small></div><button type="button" class="btn-primary-sm" data-aksi="tambah-stok" data-index="${i}">+ Stok</button></div>`).join('') || '<p style="text-align:center; color:#888;">Belum ada produk.</p>'; }
 
