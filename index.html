@@ -1,31 +1,22 @@
-<!-- ==========================================================================
-   MINI STORE POS (CSOSDP) — INDEX.HTML LENGKAP
-   [BLOK: HEAD]         -> Meta, font, FontAwesome, JsBarcode, & style.css
-   [BLOK: SIDEBAR]      -> Drawer menu laporan & pengaturan
-   [BLOK: HEADER]       -> Judul toko CSOSDP & tombol notifikasi
-   [BLOK: KASIR]        -> Tab Katalog, Manual, Digital + floating quick cart
-   [BLOK: HALAMAN]      -> Produk, Tambah Produk, Riwayat, Dasbor, Utang, Laporan
-   [BLOK: MODALS]       -> Keranjang (dadakan vertikal, panel bayar 2-klik), Kilat, Struk
-========================================================================== -->
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Mini Store POS — CSOSDP</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v1=20270102">
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
-  <script src="script.js?v=20270102" defer></script>
+  <link rel="stylesheet" href="style.css?v=20270102d">
+  <script defer src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script defer src="script.js?v=20270102d"></script>
 </head>
 <body>
 
   <!-- [BLOK: SIDEBAR] -->
   <input type="checkbox" id="sidebar-toggle" hidden>
-  <label for="sidebar-toggle" class="sidebar-backdrop"></label>
+  <label for="sidebar-toggle" class="sidebar-backdrop" aria-hidden="true"></label>
   <aside class="sidebar-drawer">
     <div class="sidebar-header">
-      <h3>Menu CSOSDP</h3>
+      <b>CSOSDP POS</b>
       <label for="sidebar-toggle" class="sidebar-close"><i class="fa-solid fa-xmark"></i></label>
     </div>
     <nav class="sidebar-menu">
@@ -33,571 +24,430 @@
       <button type="button" onclick="bukaMenuSidebar('halaman-produk')"><i class="fa-solid fa-boxes-stacked"></i> Produk</button>
       <button type="button" onclick="bukaMenuSidebar('halaman-riwayat')"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat</button>
       <button type="button" onclick="bukaMenuSidebar('halaman-dasbor')"><i class="fa-solid fa-chart-pie"></i> Dasbor</button>
-      <button type="button" onclick="bukaMenuSidebar('halaman-utang')"><i class="fa-solid fa-file-invoice-dollar"></i> Utang & Kredit</button>
+      <button type="button" onclick="bukaMenuSidebar('halaman-utang')"><i class="fa-solid fa-file-invoice-dollar"></i> Utang</button>
+      <button type="button" onclick="bukaMenuSidebar('halaman-stok-masuk')"><i class="fa-solid fa-truck-ramp-box"></i> Stok Masuk</button>
       <button type="button" onclick="bukaMenuSidebar('halaman-laporan-penjualan')"><i class="fa-solid fa-table-list"></i> Laporan Katalog</button>
       <button type="button" onclick="bukaMenuSidebar('halaman-laba-rugi')"><i class="fa-solid fa-coins"></i> Laba Rugi</button>
-      <button type="button" onclick="bukaMenuSidebar('halaman-stok-masuk')"><i class="fa-solid fa-warehouse"></i> Stok Masuk</button>
-      <button type="button" onclick="bukaMenuSidebar('halaman-pengaturan')"><i class="fa-solid fa-gear"></i> Pengaturan Toko</button>
+      <button type="button" onclick="bukaMenuSidebar('halaman-pengaturan')"><i class="fa-solid fa-gear"></i> Pengaturan</button>
     </nav>
   </aside>
 
   <!-- [BLOK: HEADER] -->
-  <header class="topbar">
-    <label for="sidebar-toggle" class="btn-menu-toggle" aria-label="Buka menu">
+  <header class="top-header">
+    <label for="sidebar-toggle" class="header-icon-btn" aria-label="Buka menu">
       <i class="fa-solid fa-bars"></i>
     </label>
     <div class="nama-toko">
       <h2>CSOSDP</h2>
-      <span class="status-kasir"><i class="fa-solid fa-circle"></i> Kasir Siap</span>
+      <div class="status-kasir"><span class="dot-online"></span> Kasir Siap</div>
     </div>
-    <button type="button" class="btn-notif" onclick="bukaHalaman('halaman-utang')" aria-label="Utang">
+    <button type="button" class="header-icon-btn" aria-label="Utang" onclick="bukaHalaman('halaman-utang')">
       <i class="fa-regular fa-bell"></i>
     </button>
   </header>
 
-  <main class="main-container">
+  <!-- [BLOK: KASIR] -->
+  <main id="halaman-kasir" class="halaman active">
+    <div class="card-kasir-top">
+      <div class="kasir-top-head">
+        <h3>Pilih Produk</h3>
+        <button type="button" id="btn-buka-pilihan-kilat" class="btn-kilat-plus" title="Tambah kilat">
+          <i class="fa-solid fa-plus"></i>
+        </button>
+      </div>
+      <div class="search-box-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="cari-produk-kasir" placeholder="Cari nama atau SKU...">
+        <button type="button" id="btn-clear-cari-kasir" aria-label="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="kasir-tabs">
+        <button type="button" id="btn-katalog" class="tab-btn active"><i class="fa-solid fa-list"></i> Katalog</button>
+        <button type="button" id="btn-kalkulator" class="tab-btn"><i class="fa-solid fa-calculator"></i> Manual</button>
+        <button type="button" id="btn-digital" class="tab-btn"><i class="fa-solid fa-bolt"></i> Digital</button>
+      </div>
+    </div>
 
-    <!-- [BLOK: KASIR] -->
-    <section id="halaman-kasir" class="halaman active">
+    <section id="konten-katalog" class="content-section active">
+      <div id="filter-kategori-kasir" class="filter-kategori-list"></div>
+      <div id="grid-katalog-kasir"></div>
+    </section>
+
+    <section id="konten-kalkulator" class="content-section">
       <div class="card-panel">
-        <div class="kasir-top-bar">
-          <h3>Pilih Produk</h3>
-          <button type="button" id="btn-buka-tambah" class="btn-plus-hijau" title="Tambah produk">
-            <i class="fa-solid fa-plus"></i>
-          </button>
+        <div class="label-total">Hitung Manual (Rp)</div>
+        <div class="angka-total">0</div>
+        <input type="text" id="input-nama-manual" placeholder="Nama item manual (mis. Fotokopi)" class="input-field">
+        <input type="number" id="input-modal-manual" placeholder="Harga modal (opsional)" min="0" class="input-field">
+        <div class="keypad-grid">
+          <button type="button" onclick="tekanKalkulator('AC')">AC</button>
+          <button type="button" onclick="tekanKalkulator('BACK')"><i class="fa-solid fa-delete-left"></i></button>
+          <button type="button" onclick="tekanKalkulator('%')">%</button>
+          <button type="button" onclick="tekanKalkulator('÷')">÷</button>
+          <button type="button" onclick="tekanKalkulator('7')">7</button>
+          <button type="button" onclick="tekanKalkulator('8')">8</button>
+          <button type="button" onclick="tekanKalkulator('9')">9</button>
+          <button type="button" onclick="tekanKalkulator('×')">×</button>
+          <button type="button" onclick="tekanKalkulator('4')">4</button>
+          <button type="button" onclick="tekanKalkulator('5')">5</button>
+          <button type="button" onclick="tekanKalkulator('6')">6</button>
+          <button type="button" onclick="tekanKalkulator('−')">−</button>
+          <button type="button" onclick="tekanKalkulator('1')">1</button>
+          <button type="button" onclick="tekanKalkulator('2')">2</button>
+          <button type="button" onclick="tekanKalkulator('3')">3</button>
+          <button type="button" onclick="tekanKalkulator('+')">+</button>
+          <button type="button" onclick="tekanKalkulator('0')">0</button>
+          <button type="button" onclick="tekanKalkulator('.')">.</button>
+          <button type="button" onclick="tekanKalkulator('=')" class="btn-equal">=</button>
         </div>
-
-        <div class="search-bar-wrap">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input type="text" id="cari-produk-kasir" placeholder="Cari nama atau SKU...">
-          <button type="button" id="btn-clear-cari-kasir" class="btn-clear-cari" aria-label="Hapus pencarian">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-          <button type="button" id="btn-buka-scanner-kasir" class="btn-scan-barcode" title="Scan barcode">
-            <i class="fa-solid fa-barcode"></i>
-          </button>
-        </div>
-
-        <div class="tab-switcher">
-          <button type="button" id="btn-katalog" class="tab-btn active"><i class="fa-solid fa-list"></i> Katalog</button>
-          <button type="button" id="btn-kalkulator" class="tab-btn"><i class="fa-solid fa-calculator"></i> Manual</button>
-          <button type="button" id="btn-digital" class="tab-btn"><i class="fa-solid fa-bolt"></i> Digital</button>
-        </div>
-      </div>
-
-      <div id="konten-katalog" class="content-section active">
-        <div id="filter-kategori-kasir" class="filter-kategori-list"></div>
-        <div id="grid-katalog-kasir" class="catalog-list"></div>
-      </div>
-
-      <div id="konten-kalkulator" class="content-section">
-        <div class="card-panel">
-          <div class="kalkulator-layar">
-            <div class="label-total">Hitung Manual (Rp)</div>
-            <div class="angka-total">0</div>
-          </div>
-          <div class="form-group">
-            <label for="input-nama-manual">Nama Item Manual</label>
-            <input type="text" id="input-nama-manual" placeholder="Contoh: Fotokopi / Print">
-          </div>
-          <div class="form-group">
-            <label for="input-modal-manual">Modal (Opsional, Rp)</label>
-            <input type="number" id="input-modal-manual" placeholder="0" min="0" inputmode="numeric">
-          </div>
-          <div class="kalkulator-grid">
-            <button type="button" onclick="tekanKalkulator('AC')">AC</button>
-            <button type="button" onclick="tekanKalkulator('BACK')">DEL</button>
-            <button type="button" onclick="tekanKalkulator('%')">%</button>
-            <button type="button" onclick="tekanKalkulator('÷')">÷</button>
-            <button type="button" onclick="tekanKalkulator('7')">7</button>
-            <button type="button" onclick="tekanKalkulator('8')">8</button>
-            <button type="button" onclick="tekanKalkulator('9')">9</button>
-            <button type="button" onclick="tekanKalkulator('×')">×</button>
-            <button type="button" onclick="tekanKalkulator('4')">4</button>
-            <button type="button" onclick="tekanKalkulator('5')">5</button>
-            <button type="button" onclick="tekanKalkulator('6')">6</button>
-            <button type="button" onclick="tekanKalkulator('-')">-</button>
-            <button type="button" onclick="tekanKalkulator('1')">1</button>
-            <button type="button" onclick="tekanKalkulator('2')">2</button>
-            <button type="button" onclick="tekanKalkulator('3')">3</button>
-            <button type="button" onclick="tekanKalkulator('+')">+</button>
-            <button type="button" onclick="tekanKalkulator('0')">0</button>
-            <button type="button" onclick="tekanKalkulator('.')">.</button>
-            <button type="button" class="btn-sama-dengan" onclick="tekanKalkulator('=')">=</button>
-          </div>
-          <button type="button" id="btn-tambah-manual-keranjang" class="btn-bayar-utama" style="margin-top:12px;">
-            + Masukkan ke Keranjang
-          </button>
-        </div>
-      </div>
-
-      <div id="konten-digital" class="content-section">
-        <form id="form-digital" class="card-panel">
-          <div class="form-group">
-            <label for="digital-jenis">Jenis Layanan Digital</label>
-            <select id="digital-jenis">
-              <option value="PULSA">Pulsa / Paket Data</option>
-              <option value="PLN">Token / Tagihan PLN</option>
-              <option value="SETOR_TUNAI">Setor Tunai / Transfer</option>
-              <option value="TARIK_TUNAI">Tarik Tunai</option>
-              <option value="EWALET">Top Up E-Wallet</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label id="label-digital-tujuan" for="digital-tujuan">Nomor HP Tujuan (Opsional)</label>
-            <input type="text" id="digital-tujuan" placeholder="08xxxxxxxxxx (boleh kosong)">
-            <small id="hint-digital-operator" class="hint-text">Deteksi otomatis aktif jika nomor HP diisi.</small>
-          </div>
-          <div class="checkout-row-2">
-            <div class="form-group">
-              <label for="digital-nominal">Nominal / Keterangan</label>
-              <input type="text" id="digital-nominal" placeholder="Contoh: 10rb / 15GB">
-            </div>
-            <div class="form-group">
-              <label for="digital-status">Status</label>
-              <select id="digital-status">
-                <option value="Sukses">Sukses</option>
-                <option value="Pending">Pending</option>
-                <option value="Gagal">Gagal</option>
-              </select>
-            </div>
-          </div>
-          <div class="checkout-row-2">
-            <div class="form-group">
-              <label for="digital-modal">Harga Modal (Rp)</label>
-              <input type="text" inputmode="numeric" id="digital-modal" value="0" placeholder="0">
-            </div>
-            <div class="form-group">
-              <label id="label-digital-bayar" for="digital-bayar">Harga Jual (Rp)</label>
-              <input type="text" inputmode="numeric" id="digital-bayar" placeholder="0">
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="digital-catatan">Catatan / SN (Opsional)</label>
-            <input type="text" id="digital-catatan" placeholder="Nomor seri / catatan">
-          </div>
-          <div class="estimasi-untung-box">
-            <span>Estimasi Untung</span>
-            <b id="digital-estimasi-untung">Rp 0</b>
-          </div>
-          <button type="submit" class="btn-bayar-utama">Simpan Transaksi Digital</button>
-        </form>
-      </div>
-
-      <div id="floating-quick-cart" class="floating-quick-cart">
-        <div>
-          <span id="quick-cart-count">0</span> item • <b id="quick-cart-total-rp">Rp 0</b>
-        </div>
-        <button type="button" id="btn-quick-cart-buka" class="btn-quick-cart">Lihat Keranjang</button>
+        <button type="button" id="btn-tambah-manual-keranjang" class="btn-primary-full">Tambah ke Keranjang</button>
       </div>
     </section>
 
-    <!-- [BLOK: HALAMAN PRODUK] -->
-    <section id="halaman-produk" class="halaman">
-      <div class="section-head">
-        <h3>Daftar Produk</h3>
-        <button type="button" id="btn-buka-tambah" class="btn-primary-sm">+ Produk</button>
-      </div>
-      <div id="daftar-produk-container"></div>
-    </section>
+    <section id="konten-digital" class="content-section">
+      <form id="form-digital" class="card-panel">
+        <label>Jenis Transaksi</label>
+        <select id="digital-jenis" class="input-field">
+          <option value="PULSA">Pulsa / Paket Data</option>
+          <option value="PLN">Token PLN</option>
+          <option value="TARIK_TUNAI">Tarik Tunai</option>
+          <option value="SETOR_TUNAI">Setor Tunai</option>
+          <option value="EWALET">Top Up E-Wallet</option>
+        </select>
 
-    <!-- [BLOK: HALAMAN TAMBAH PRODUK] -->
-    <section id="halaman-tambah-produk" class="halaman">
-      <div class="section-head">
-        <h3 id="judul-form-produk">Tambah Produk Baru</h3>
-        <button type="button" id="btn-kembali-produk" class="btn-secondary-sm">Kembali</button>
-      </div>
-      <form id="form-produk" class="card-panel">
-        <div class="form-group">
-          <label for="input-nama">Nama Produk</label>
-          <input type="text" id="input-nama" required>
+        <label id="label-digital-tujuan">Nomor HP Tujuan (Opsional)</label>
+        <input type="text" id="digital-tujuan" class="input-field" placeholder="08xxxxxxxxxx">
+        <small id="hint-digital-operator" class="hint-text"></small>
+
+        <label>Nominal / Produk (Opsional)</label>
+        <input type="text" id="digital-nominal" class="input-field" placeholder="Contoh: 10k / Token 50rb">
+
+        <label>Harga Modal (Rp)</label>
+        <input type="number" id="digital-modal" class="input-field" value="0" min="0">
+
+        <label id="label-digital-bayar">Harga Jual (Rp)</label>
+        <input type="number" id="digital-bayar" class="input-field" min="0" required>
+
+        <label>Status</label>
+        <select id="digital-status" class="input-field">
+          <option value="Sukses">Sukses</option>
+          <option value="Pending">Pending</option>
+          <option value="Gagal">Gagal</option>
+        </select>
+
+        <label>Catatan (Opsional)</label>
+        <input type="text" id="digital-catatan" class="input-field" placeholder="SN / ref / catatan">
+
+        <div class="estimasi-box">
+          <span>Estimasi Untung</span>
+          <b id="digital-estimasi-untung">Rp 0</b>
         </div>
-        <div class="form-group">
-          <label for="input-kategori">Kategori</label>
-          <input type="text" id="input-kategori" placeholder="Umum">
-        </div>
-        <div class="checkout-row-2">
-          <div class="form-group">
-            <label for="input-beli">Harga Modal (Rp)</label>
-            <input type="number" id="input-beli" value="0" min="0">
-          </div>
-          <div class="form-group">
-            <label for="input-jual">Harga Jual (Rp)</label>
-            <input type="number" id="input-jual" value="0" min="0" required>
-          </div>
-        </div>
-        <div class="checkout-row-2">
-          <div class="form-group">
-            <label for="input-stok">Stok</label>
-            <input type="number" id="input-stok" value="10" min="0">
-          </div>
-          <div class="form-group">
-            <label for="input-barcode">SKU / Barcode</label>
-            <div class="input-inline">
-              <input type="text" id="input-barcode" required>
-              <button type="button" id="btn-buat-barcode" class="btn-secondary-sm">Auto</button>
-            </div>
-          </div>
-        </div>
-        <button type="submit" id="btn-simpan-form" class="btn-bayar-utama">Simpan Produk</button>
+        <button type="submit" class="btn-primary-full">Simpan Transaksi Digital</button>
       </form>
-    </section>
-
-    <!-- [BLOK: HALAMAN RIWAYAT] -->
-    <section id="halaman-riwayat" class="halaman">
-      <div class="section-head">
-        <h3>Riwayat Transaksi</h3>
-        <button type="button" id="btn-hapus-riwayat" class="btn-danger-sm">Hapus Semua</button>
-      </div>
-      <div id="filter-waktu-riwayat"></div>
-      <div id="filter-metode-riwayat" class="filter-kategori-list">
-        <button type="button" class="chip-kategori active" data-filter-metode="SEMUA">Semua</button>
-        <button type="button" class="chip-kategori" data-filter-metode="TUNAI">Tunai</button>
-        <button type="button" class="chip-kategori" data-filter-metode="QRIS">QRIS</button>
-        <button type="button" class="chip-kategori" data-filter-metode="TRANSFER">Transfer</button>
-        <button type="button" class="chip-kategori" data-filter-metode="KREDIT">Kredit</button>
-        <button type="button" class="chip-kategori" data-filter-metode="DIGITAL">Digital</button>
-      </div>
-      <div id="ringkasan-metode-riwayat" class="ringkasan-metode-grid"></div>
-      <div id="daftar-riwayat-container"></div>
-    </section>
-
-    <!-- [BLOK: HALAMAN DASBOR] -->
-    <section id="halaman-dasbor" class="halaman">
-      <h3>Dasbor</h3>
-      <div id="dasbor-section-filter"></div>
-      <div class="kpi-grid">
-        <div class="kpi-card"><span>Pendapatan</span><b id="dasbor-pendapatan">Rp 0</b></div>
-        <div class="kpi-card"><span>Transaksi</span><b id="dasbor-transaksi">0</b></div>
-        <div class="kpi-card"><span>Terjual</span><b id="dasbor-terjual">0 Pcs</b></div>
-      </div>
-      <div class="card-panel">
-        <div class="section-head-mini">
-          <h4>Utang Aktif</h4>
-          <b id="dasbor-sisa-utang">Sisa: Rp 0</b>
-        </div>
-        <div id="dasbor-utang-container"></div>
-      </div>
-      <div class="card-panel">
-        <h4>Transaksi Terbaru</h4>
-        <div id="dasbor-riwayat-container"></div>
-      </div>
-    </section>
-
-    <!-- [BLOK: HALAMAN UTANG] -->
-    <section id="halaman-utang" class="halaman">
-      <div class="section-head">
-        <h3>Utang & Kredit</h3>
-        <b id="total-sisa-utang">Sisa: Rp 0</b>
-      </div>
-      <div id="daftar-utang-container"></div>
-    </section>
-
-    <!-- [BLOK: HALAMAN LAPORAN KATALOG] -->
-    <section id="halaman-laporan-penjualan" class="halaman">
-      <div class="section-head">
-        <h3>Laporan Katalog</h3>
-        <button type="button" id="btn-export-csv-laporan" class="btn-primary-sm"><i class="fa-solid fa-file-csv"></i> CSV</button>
-      </div>
-      <div id="laporan-section-filter"></div>
-      <div class="kpi-grid-2">
-        <div class="kpi-card"><span>Transaksi</span><b id="rep-total-trx">0</b></div>
-        <div class="kpi-card"><span>Terjual</span><b id="rep-total-qty">0 Pcs</b></div>
-        <div class="kpi-card"><span>Omset</span><b id="rep-total-omset">Rp 0</b></div>
-        <div class="kpi-card"><span>Laba Bersih</span><b id="rep-total-laba">Rp 0</b></div>
-      </div>
-      <div id="ringkasan-produk-terjual" class="table-wrap"></div>
-    </section>
-
-    <!-- [BLOK: HALAMAN LABA RUGI] -->
-    <section id="halaman-laba-rugi" class="halaman">
-      <h3>Laba Rugi</h3>
-      <div id="lr-section-filter"></div>
-      <div class="card-panel lr-summary">
-        <div class="detail-riwayat-row"><span>Total Omset</span><b id="lr-omset">Rp 0</b></div>
-        <div class="detail-riwayat-row"><span>Total Modal</span><b id="lr-modal">Rp 0</b></div>
-        <div class="detail-riwayat-row"><span>Laba Bersih</span><b id="lr-laba" style="color:#16a34a;">Rp 0</b></div>
-      </div>
-    </section>
-
-    <!-- [BLOK: HALAMAN STOK MASUK] -->
-    <section id="halaman-stok-masuk" class="halaman">
-      <h3>Manajemen Stok</h3>
-      <div id="daftar-stok-container"></div>
-    </section>
-
-    <!-- [BLOK: HALAMAN PENGATURAN] -->
-    <section id="halaman-pengaturan" class="halaman">
-      <h3>Pengaturan Toko</h3>
-      <form id="form-pengaturan-toko" class="card-panel">
-        <div class="form-group">
-          <label for="set-nama-toko">Nama Toko</label>
-          <input type="text" id="set-nama-toko" required>
-        </div>
-        <div class="form-group">
-          <label for="set-alamat-toko">Alamat Toko</label>
-          <input type="text" id="set-alamat-toko">
-        </div>
-        <div class="form-group">
-          <label for="set-footer-struk">Catatan Footer Struk</label>
-          <input type="text" id="set-footer-struk">
-        </div>
-        <button type="submit" class="btn-bayar-utama">Simpan Profil</button>
-      </form>
-      <div class="card-panel backup-actions">
-        <button type="button" id="btn-backup-json" class="btn-secondary-sm">Backup JSON</button>
-        <button type="button" id="btn-restore-json" class="btn-secondary-sm">Restore JSON</button>
-        <input type="file" id="input-restore-json" accept="application/json" hidden>
-        <button type="button" id="btn-reset-pabrik" class="btn-danger-sm">Reset Pabrik</button>
-      </div>
     </section>
   </main>
 
-  <!-- [BLOK: BOTTOM NAV] -->
+  <!-- [BLOK: PRODUK & FORM] -->
+  <section id="halaman-produk" class="halaman">
+    <div class="page-head">
+      <h3>Daftar Produk</h3>
+      <button type="button" id="btn-buka-tambah" class="btn-primary-sm">+ Produk</button>
+    </div>
+    <div id="daftar-produk-container"></div>
+  </section>
+
+  <section id="halaman-tambah-produk" class="halaman">
+    <div class="page-head">
+      <h3 id="judul-form-produk">Tambah Produk Baru</h3>
+      <button type="button" id="btn-kembali-produk" class="btn-secondary-sm">Kembali</button>
+    </div>
+    <form id="form-produk" class="card-panel">
+      <label>Nama Produk</label>
+      <input type="text" id="input-nama" class="input-field" required>
+      <label>Kategori</label>
+      <input type="text" id="input-kategori" class="input-field" placeholder="Umum">
+      <label>Harga Beli / Modal</label>
+      <input type="number" id="input-beli" class="input-field" min="0" required>
+      <label>Harga Jual</label>
+      <input type="number" id="input-jual" class="input-field" min="0" required>
+      <label>Stok</label>
+      <input type="number" id="input-stok" class="input-field" min="0" required>
+      <label>Kode Barcode / SKU</label>
+      <div class="row-gap">
+        <input type="text" id="input-barcode" class="input-field" required>
+        <button type="button" id="btn-buat-barcode" class="btn-secondary-sm">Auto</button>
+      </div>
+      <button type="submit" id="btn-simpan-form" class="btn-primary-full">Simpan Produk</button>
+    </form>
+  </section>
+
+  <!-- [BLOK: RIWAYAT] -->
+  <section id="halaman-riwayat" class="halaman">
+    <div class="page-head">
+      <h3>Riwayat Transaksi</h3>
+      <button type="button" id="btn-hapus-riwayat" class="btn-danger-soft">Hapus Semua</button>
+    </div>
+    <div id="filter-waktu-riwayat"></div>
+    <div id="ringkasan-metode-riwayat" class="ringkasan-metode-grid"></div>
+    <div id="daftar-riwayat-container"></div>
+  </section>
+
+  <!-- [BLOK: DASBOR] -->
+  <section id="halaman-dasbor" class="halaman">
+    <div class="page-head"><h3>Dasbor</h3></div>
+    <div id="dasbor-section-filter"></div>
+    <div class="stats-grid-3">
+      <div class="stat-card"><span>Pendapatan</span><b id="dasbor-pendapatan">Rp 0</b></div>
+      <div class="stat-card"><span>Transaksi</span><b id="dasbor-transaksi">0</b></div>
+      <div class="stat-card"><span>Terjual</span><b id="dasbor-terjual">0 Pcs</b></div>
+    </div>
+    <div class="card-panel">
+      <div class="page-head"><h4>Transaksi Terbaru</h4></div>
+      <div id="dasbor-riwayat-container"></div>
+    </div>
+    <div class="card-panel">
+      <div class="page-head"><h4>Utang Aktif</h4><span id="dasbor-sisa-utang">Sisa: Rp 0</span></div>
+      <div id="dasbor-utang-container"></div>
+    </div>
+  </section>
+
+  <!-- [BLOK: HALAMAN LAIN] -->
+  <section id="halaman-utang" class="halaman">
+    <div class="page-head"><h3>Daftar Utang</h3><span id="total-sisa-utang">Sisa: Rp 0</span></div>
+    <div id="daftar-utang-container"></div>
+  </section>
+
+  <section id="halaman-stok-masuk" class="halaman">
+    <div class="page-head"><h3>Stok Masuk</h3></div>
+    <div id="daftar-stok-container"></div>
+  </section>
+
+  <section id="halaman-laporan-penjualan" class="halaman">
+    <div class="page-head">
+      <h3>Laporan Katalog</h3>
+      <button type="button" id="btn-export-csv-laporan" class="btn-primary-sm">Export CSV</button>
+    </div>
+    <div id="laporan-section-filter"></div>
+    <div class="stats-grid-2">
+      <div class="stat-card"><span>Transaksi</span><b id="rep-total-trx">0</b></div>
+      <div class="stat-card"><span>Terjual</span><b id="rep-total-qty">0 Pcs</b></div>
+      <div class="stat-card"><span>Omset</span><b id="rep-total-omset">Rp 0</b></div>
+      <div class="stat-card"><span>Laba</span><b id="rep-total-laba">Rp 0</b></div>
+    </div>
+    <div id="ringkasan-produk-terjual"></div>
+  </section>
+
+  <section id="halaman-laba-rugi" class="halaman">
+    <div class="page-head"><h3>Laba Rugi</h3></div>
+    <div id="lr-section-filter"></div>
+    <div class="card-panel">
+      <div class="detail-riwayat-row"><span>Omset</span><b id="lr-omset">Rp 0</b></div>
+      <div class="detail-riwayat-row"><span>Modal</span><b id="lr-modal">Rp 0</b></div>
+      <div class="detail-riwayat-row"><span>Laba Bersih</span><b id="lr-laba">Rp 0</b></div>
+    </div>
+  </section>
+
+  <section id="halaman-pengaturan" class="halaman">
+    <div class="page-head"><h3>Pengaturan Toko</h3></div>
+    <form id="form-pengaturan-toko" class="card-panel">
+      <label>Nama Toko</label>
+      <input type="text" id="set-nama-toko" class="input-field" required>
+      <label>Alamat</label>
+      <input type="text" id="set-alamat-toko" class="input-field">
+      <label>Footer Struk</label>
+      <input type="text" id="set-footer-struk" class="input-field">
+      <button type="submit" class="btn-primary-full">Simpan Profil</button>
+    </form>
+    <div class="card-panel row-gap">
+      <button type="button" id="btn-backup-json" class="btn-secondary-sm">Backup JSON</button>
+      <button type="button" id="btn-restore-json" class="btn-secondary-sm">Restore JSON</button>
+      <input type="file" id="input-restore-json" accept="application/json" hidden>
+      <button type="button" id="btn-reset-pabrik" class="btn-danger-sm">Reset Pabrik</button>
+    </div>
+  </section>
+
+  <!-- [BLOK: FLOATING CART & BOTTOM NAV] -->
+  <div id="floating-quick-cart" class="floating-quick-cart">
+    <div><b id="quick-cart-count">0</b> item • <span id="quick-cart-total-rp">Rp 0</span></div>
+    <button type="button" id="btn-quick-cart-buka" class="btn-primary-sm">Keranjang</button>
+  </div>
+
   <nav class="bottom-nav">
-    <button type="button" class="nav-item active" data-target="halaman-kasir"><i class="fa-solid fa-cash-register"></i><span>Kasir</span></button>
-    <button type="button" class="nav-item" data-target="halaman-produk"><i class="fa-solid fa-box"></i><span>Produk</span></button>
-    <button type="button" id="btn-nav-keranjang" class="nav-item nav-cart-btn">
+    <button type="button" class="nav-item active" data-target="halaman-kasir">
+      <i class="fa-solid fa-cash-register"></i><span>Kasir</span>
+    </button>
+    <button type="button" class="nav-item" data-target="halaman-produk">
+      <i class="fa-solid fa-box"></i><span>Produk</span>
+    </button>
+    <button type="button" id="btn-nav-keranjang" class="nav-item">
       <i class="fa-solid fa-cart-shopping"></i>
       <span id="nav-cart-count" class="nav-badge">0</span>
       <span>Keranjang</span>
     </button>
-    <button type="button" class="nav-item" data-target="halaman-riwayat"><i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat</span></button>
-    <button type="button" class="nav-item" data-target="halaman-dasbor"><i class="fa-solid fa-chart-pie"></i><span>Dasbor</span></button>
+    <button type="button" class="nav-item" data-target="halaman-riwayat">
+      <i class="fa-solid fa-clock-rotate-left"></i><span>Riwayat</span>
+    </button>
+    <button type="button" class="nav-item" data-target="halaman-dasbor">
+      <i class="fa-solid fa-chart-pie"></i><span>Dasbor</span>
+    </button>
   </nav>
 
-  <!-- [BLOK: MODAL KERANJANG] -->
+  <!-- [BLOK: MODAL KERANJANG - GAYA GENERATIF TERBARU] -->
   <div id="modal-keranjang" class="modal-overlay">
-    <div class="modal-content modal-sheet">
-      <div class="modal-header">
-        <h3><i class="fa-solid fa-cart-shopping"></i> Keranjang Belanja</h3>
-        <div class="modal-header-actions">
-          <button type="button" id="btn-bersihkan-keranjang" class="btn-bersihkan-semua">
-            <i class="fa-regular fa-trash-can"></i> Bersihkan Semua
-          </button>
-          <button type="button" id="btn-tutup-keranjang" class="btn-close-modal" aria-label="Tutup">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+    <div class="modal-box">
+      <div class="page-head">
+        <h3>Keranjang</h3>
+        <div class="row-gap">
+          <button type="button" id="btn-bersihkan-keranjang" class="btn-danger-soft">Bersihkan</button>
+          <button type="button" id="btn-tutup-keranjang" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>
-
-      <div class="tambah-dadakan-box">
-        <h4><i class="fa-solid fa-circle-plus"></i> Tambah Produk Dadakan</h4>
-        <div class="dadakan-stack-col">
-          <input type="text" id="dadakan-nama" placeholder="Nama Produk...">
-          <input type="number" id="dadakan-modal" placeholder="Modal (Rp)" min="0" inputmode="numeric">
-          <input type="number" id="dadakan-jual" placeholder="Jual (Rp)" min="0" inputmode="numeric">
-          <button type="button" id="btn-tambah-dadakan" class="btn-tambah-dadakan-full">
-            <i class="fa-solid fa-plus"></i> Tambah
-          </button>
+      <div id="isi-keranjang"></div>
+      
+      <!-- Box Item Dadakan Sejajar -->
+      <div class="dadakan-box">
+        <div class="dadakan-title">Item dadakan</div>
+        <div class="dadakan-row">
+          <input type="text" id="dadakan-nama" placeholder="Nama item" class="input-field">
+          <input type="number" id="dadakan-modal" placeholder="Modal" min="0" class="input-field">
+          <input type="number" id="dadakan-jual" placeholder="Jual" min="0" class="input-field">
+          <button type="button" id="btn-tambah-dadakan" class="btn-primary-sm"><i class="fa-solid fa-plus"></i></button>
         </div>
       </div>
-
-      <div id="isi-keranjang" class="keranjang-items-list"></div>
-
-      <div class="keranjang-footer">
-        <div class="keranjang-total-row">
-          <span>Total Bayar:</span>
-          <b id="total-harga-keranjang">Rp 0</b>
-        </div>
-
-        <div class="form-group">
-          <label for="select-metode-bayar">Metode Bayar</label>
-          <select id="select-metode-bayar">
-            <option value="TUNAI">Tunai</option>
-            <option value="QRIS">QRIS</option>
-            <option value="TRANSFER">Transfer</option>
-            <option value="KREDIT">Kredit / Utang</option>
-          </select>
-        </div>
-
-        <div id="grup-pelanggan-kredit" class="form-group" style="display:none;">
-          <div class="checkout-row-2">
-            <div>
-              <label for="input-nama-pelanggan-kredit">Nama Pelanggan</label>
-              <input type="text" id="input-nama-pelanggan-kredit" placeholder="Nama...">
-            </div>
-            <div>
-              <label for="input-dp-kredit">DP (Rp)</label>
-              <input type="number" id="input-dp-kredit" value="0" min="0" inputmode="numeric">
-            </div>
-          </div>
-        </div>
-
-        <div id="panel-pembayaran-tunai" class="panel-pembayaran-tunai" style="display:none;">
-          <div id="grup-uang-diterima" class="form-group">
-            <label for="input-uang-diterima">Uang Diterima (Rp)</label>
-            <input type="number" id="input-uang-diterima" placeholder="0" min="0" inputmode="numeric">
-          </div>
-          <div id="quick-cash-row" class="quick-cash-row">
-            <button type="button" class="btn-quick-cash" data-cash="PAS">Uang Pas</button>
-            <button type="button" class="btn-quick-cash" data-cash="20000">20.000</button>
-            <button type="button" class="btn-quick-cash" data-cash="50000">50.000</button>
-            <button type="button" class="btn-quick-cash" data-cash="100000">100.000</button>
-          </div>
-          <div id="box-kembalian" class="kembalian-box">
-            <span>Kembalian:</span>
-            <b id="teks-kembalian">Rp 0</b>
-          </div>
-        </div>
-
-        <button type="button" id="btn-bayar-sekarang" class="btn-bayar-utama">Bayar Sekarang</button>
+      
+      <div class="detail-riwayat-row"><b>Total</b><b id="total-harga-keranjang">Rp 0</b></div>
+      <label>Metode Pembayaran</label>
+      <select id="select-metode-bayar" class="input-field">
+        <option value="TUNAI">TUNAI</option>
+        <option value="QRIS">QRIS</option>
+        <option value="TRANSFER">TRANSFER</option>
+        <option value="KREDIT">KREDIT</option>
+      </select>
+      <div id="grup-pelanggan-kredit" style="display:none;">
+        <input type="text" id="input-nama-pelanggan-kredit" placeholder="Nama pelanggan" class="input-field">
+        <input type="number" id="input-dp-kredit" placeholder="DP (Rp)" value="0" min="0" class="input-field">
       </div>
+      <div id="panel-pembayaran-tunai" style="display:none;">
+        <input type="number" id="input-uang-diterima" placeholder="Uang diterima (Rp)" min="0" class="input-field">
+        <div class="row-gap">
+          <button type="button" class="btn-secondary-sm" data-cash="PAS">Uang Pas</button>
+          <button type="button" class="btn-secondary-sm" data-cash="20000">20rb</button>
+          <button type="button" class="btn-secondary-sm" data-cash="50000">50rb</button>
+          <button type="button" class="btn-secondary-sm" data-cash="100000">100rb</button>
+        </div>
+        <div class="detail-riwayat-row"><span>Kembali</span><b id="teks-kembalian">Rp 0</b></div>
+      </div>
+      <button type="button" id="btn-bayar-sekarang" class="btn-primary-full">Bayar Sekarang</button>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL PILIHAN KILAT] -->
   <div id="modal-pilihan-kilat" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3>Tambah Produk Kilat</h3>
-        <button type="button" id="btn-tutup-pilihan-kilat" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="modal-actions-col">
-        <button type="button" id="btn-opsi-permanen" class="btn-bayar-utama">Simpan ke Katalog</button>
-        <button type="button" id="btn-opsi-sementara" class="btn-secondary-sm">Sementara ke Keranjang</button>
-      </div>
+    <div class="modal-box">
+      <div class="page-head"><h3>Tambah Kilat</h3><button type="button" id="btn-tutup-pilihan-kilat" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
+      <button type="button" id="btn-opsi-permanen" class="btn-primary-full">Simpan ke Katalog</button>
+      <button type="button" id="btn-opsi-sementara" class="btn-secondary-sm" style="width:100%; margin-top:8px;">Sementara ke Keranjang</button>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL FORM KILAT] -->
   <div id="modal-form-kilat" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3 id="judul-modal-kilat">Tambah Kilat</h3>
-        <button type="button" id="btn-tutup-form-kilat" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
+    <div class="modal-box">
+      <div class="page-head"><h3 id="judul-modal-kilat">Tambah Kilat</h3><button type="button" id="btn-tutup-form-kilat" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
       <form id="form-kilat-input">
-        <div class="form-group"><label for="kilat-nama">Nama Produk</label><input type="text" id="kilat-nama" required></div>
-        <div id="grup-kilat-beli" class="form-group"><label for="kilat-beli">Modal (Rp)</label><input type="number" id="kilat-beli" value="0" min="0"></div>
-        <div class="form-group"><label for="kilat-jual">Harga Jual (Rp)</label><input type="number" id="kilat-jual" min="1" required></div>
-        <div id="grup-kilat-stok" class="form-group"><label for="kilat-stok">Stok Awal</label><input type="number" id="kilat-stok" value="10" min="1"></div>
-        <button type="submit" class="btn-bayar-utama">Simpan</button>
+        <input type="text" id="kilat-nama" placeholder="Nama produk" class="input-field" required>
+        <input type="number" id="kilat-beli" placeholder="Modal" min="0" value="0" class="input-field">
+        <input type="number" id="kilat-jual" placeholder="Harga jual" min="0" class="input-field" required>
+        <div id="grup-kilat-stok">
+          <input type="number" id="kilat-stok" placeholder="Stok" min="1" value="10" class="input-field">
+        </div>
+        <button type="submit" class="btn-primary-full">Tambah</button>
       </form>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL SUKSES] -->
   <div id="modal-sukses" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3>Transaksi Berhasil</h3>
-        <button type="button" id="btn-tutup-modal-sukses" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <p id="teks-sukses-total" class="sukses-sub"></p>
-      <div id="preview-struk-sukses" class="struk-preview-box"></div>
-      <div class="modal-actions-row">
-        <button type="button" id="btn-modal-cetak-struk" class="btn-primary-sm"><i class="fa-solid fa-print"></i> Cetak</button>
-        <button type="button" id="btn-modal-bagikan-struk" class="btn-secondary-sm"><i class="fa-brands fa-whatsapp"></i> Bagikan</button>
-        <button type="button" id="btn-modal-tutup-saja" class="btn-close-text">Tutup</button>
+    <div class="modal-box">
+      <div class="page-head"><h3>Transaksi Berhasil</h3><button type="button" id="btn-tutup-modal-sukses" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
+      <p id="teks-sukses-total"></p>
+      <div id="preview-struk-sukses"></div>
+      <div class="row-gap" style="margin-top:10px;">
+        <button type="button" id="btn-modal-bagikan-struk" class="btn-primary-sm">Bagikan (JPG + Teks)</button>
+        <button type="button" id="btn-modal-cetak-struk" class="btn-secondary-sm">Cetak</button>
+        <button type="button" id="btn-modal-tutup-saja" class="btn-secondary-sm">Tutup</button>
       </div>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL STIKER BARCODE] -->
   <div id="modal-stiker" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3>Label Barcode</h3>
-        <button type="button" id="btn-tutup-stiker" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="stiker-preview">
-        <b id="stiker-nama"></b>
-        <svg id="stiker-barcode"></svg>
-        <span id="stiker-harga"></span>
-      </div>
-      <div class="modal-actions-row">
-        <button type="button" id="btn-print-action" class="btn-primary-sm">Cetak</button>
-        <button type="button" id="btn-share-action" class="btn-secondary-sm">CSV</button>
-      </div>
+    <div class="modal-box" style="text-align:center;">
+      <div class="page-head"><h3>Stiker Barcode</h3><button type="button" id="btn-tutup-stiker" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
+      <div id="stiker-nama"></div>
+      <svg id="stiker-barcode"></svg>
+      <div id="stiker-harga"></div>
+      <button type="button" id="btn-print-action" class="btn-primary-full" style="margin-top:10px;">Cetak Stiker</button>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL AKSI RIWAYAT] -->
   <div id="modal-aksi-riwayat" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <div>
-          <h3 id="aksi-riwayat-judul">Rp 0</h3>
-          <small id="aksi-riwayat-sub"></small>
-        </div>
-        <button type="button" id="btn-tutup-aksi-riwayat" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-box">
+      <div class="page-head">
+        <div><h3 id="aksi-riwayat-judul"></h3><small id="aksi-riwayat-sub"></small></div>
+        <button type="button" id="btn-tutup-aksi-riwayat" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="modal-actions-col">
-        <button type="button" id="btn-aksi-tampil-struk" class="btn-primary-sm">Tampil Struk</button>
+      <div class="aksi-grid">
+        <button type="button" id="btn-aksi-share" class="btn-primary-sm">Bagikan JPG + Teks</button>
         <button type="button" id="btn-aksi-print" class="btn-secondary-sm">Cetak 58mm</button>
-        <button type="button" id="btn-aksi-share" class="btn-secondary-sm">Bagikan WA</button>
+        <button type="button" id="btn-aksi-tampil-struk" class="btn-secondary-sm">Edit Harga Struk</button>
         <button type="button" id="btn-aksi-detail" class="btn-secondary-sm">Detail</button>
-        <button type="button" id="btn-aksi-edit" class="btn-secondary-sm">Edit Transaksi</button>
+        <button type="button" id="btn-aksi-edit" class="btn-secondary-sm">Edit Trx</button>
         <button type="button" id="btn-aksi-hapus" class="btn-danger-sm">Hapus</button>
       </div>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL PREVIEW STRUK] -->
   <div id="modal-preview-struk" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3>Preview Struk</h3>
-        <button type="button" id="btn-tutup-preview-struk" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div id="isi-preview-struk" class="struk-preview-box"></div>
-      <div class="modal-actions-row">
-        <button type="button" id="btn-preview-cetak" class="btn-primary-sm">Cetak</button>
-        <button type="button" id="btn-preview-share" class="btn-secondary-sm">Bagikan</button>
+    <div class="modal-box">
+      <div class="page-head"><h3>Preview & Edit Struk</h3><button type="button" id="btn-tutup-preview-struk" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
+      <div id="isi-preview-struk"></div>
+      <div class="row-gap" style="margin-top:10px;">
+        <button type="button" id="btn-preview-share" class="btn-primary-sm">Bagikan JPG + Teks</button>
+        <button type="button" id="btn-preview-cetak" class="btn-secondary-sm">Cetak</button>
       </div>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL DETAIL RIWAYAT] -->
   <div id="modal-detail-riwayat" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3>Detail Transaksi</h3>
-        <button type="button" id="btn-tutup-detail-riwayat" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
+    <div class="modal-box">
+      <div class="page-head"><h3>Detail Transaksi</h3><button type="button" id="btn-tutup-detail-riwayat" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
       <div id="isi-detail-riwayat"></div>
     </div>
   </div>
 
-  <!-- [BLOK: MODAL EDIT RIWAYAT] -->
   <div id="modal-edit-riwayat" class="modal-overlay">
-    <div class="modal-content modal-sm">
-      <div class="modal-header">
-        <h3>Edit Transaksi</h3>
-        <button type="button" id="btn-tutup-edit-riwayat" class="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
+    <div class="modal-box">
+      <div class="page-head"><h3>Edit Transaksi</h3><button type="button" id="btn-tutup-edit-riwayat" class="btn-secondary-sm"><i class="fa-solid fa-xmark"></i></button></div>
       <form id="form-edit-riwayat">
-        <div class="form-group">
-          <label for="edit-trx-metode">Metode Bayar</label>
-          <select id="edit-trx-metode">
-            <option value="TUNAI">TUNAI</option>
-            <option value="QRIS">QRIS</option>
-            <option value="TRANSFER">TRANSFER</option>
-            <option value="KREDIT">KREDIT</option>
-            <option value="DIGITAL">DIGITAL</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="edit-trx-status">Status</label>
-          <select id="edit-trx-status">
-            <option value="Lunas">Lunas</option>
-            <option value="Belum Lunas">Belum Lunas</option>
-            <option value="Sukses">Sukses</option>
-            <option value="Pending">Pending</option>
-            <option value="Gagal">Gagal</option>
-          </select>
-        </div>
-        <div class="form-group"><label for="edit-trx-pelanggan">Pelanggan</label><input type="text" id="edit-trx-pelanggan"></div>
-        <div class="form-group"><label for="edit-trx-dp">DP (Rp)</label><input type="number" id="edit-trx-dp" min="0"></div>
-        <div class="form-group"><label for="edit-trx-sisa">Sisa Utang (Rp)</label><input type="number" id="edit-trx-sisa" min="0"></div>
-        <div class="form-group"><label for="edit-trx-total">Total (Rp)</label><input type="number" id="edit-trx-total" min="0"></div>
-        <button type="submit" class="btn-bayar-utama">Simpan Perubahan</button>
+        <select id="edit-trx-metode" class="input-field">
+          <option value="TUNAI">TUNAI</option>
+          <option value="QRIS">QRIS</option>
+          <option value="TRANSFER">TRANSFER</option>
+          <option value="KREDIT">KREDIT</option>
+          <option value="DIGITAL">DIGITAL</option>
+          <option value="PELUNASAN_KREDIT">PELUNASAN_KREDIT</option>
+        </select>
+        <select id="edit-trx-status" class="input-field">
+          <option value="Lunas">Lunas</option>
+          <option value="Belum Lunas">Belum Lunas</option>
+          <option value="Pending">Pending</option>
+          <option value="Gagal">Gagal</option>
+        </select>
+        <input type="text" id="edit-trx-pelanggan" placeholder="Pelanggan" class="input-field">
+        <input type="number" id="edit-trx-dp" placeholder="DP" min="0" class="input-field">
+        <input type="number" id="edit-trx-sisa" placeholder="Sisa Utang" min="0" class="input-field">
+        <input type="number" id="edit-trx-total" placeholder="Total" min="0" class="input-field">
+        <button type="submit" class="btn-primary-full">Simpan Perubahan</button>
       </form>
     </div>
   </div>
 
-  <!-- [BLOK: AREA CETAK 58MM] -->
-  <div id="struk-print-area" class="struk-print-area"></div>
+  <div id="struk-print-area" style="display:none;"></div>
 </body>
 </html>
